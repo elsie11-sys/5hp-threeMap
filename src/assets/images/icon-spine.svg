@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- 中心虚线 -->
+  <line x1="32" y1="4" x2="32" y2="60" stroke="#30DCFF" stroke-width="1" stroke-dasharray="2 2" opacity="0.5"/>
+  <!-- 5 节椎骨，从上到下由小→大→小，模拟颈椎/胸椎/腰椎 -->
+  <ellipse cx="32" cy="10" rx="7" ry="3" stroke="#30DCFF" stroke-width="1.8" fill="rgba(48,220,255,0.22)"/>
+  <ellipse cx="32" cy="20" rx="9" ry="3.2" stroke="#30DCFF" stroke-width="1.8" fill="rgba(48,220,255,0.22)"/>
+  <ellipse cx="32" cy="32" rx="10" ry="3.5" stroke="#30DCFF" stroke-width="1.8" fill="rgba(48,220,255,0.28)"/>
+  <ellipse cx="32" cy="44" rx="9" ry="3.2" stroke="#30DCFF" stroke-width="1.8" fill="rgba(48,220,255,0.22)"/>
+  <ellipse cx="32" cy="54" rx="7" ry="3" stroke="#30DCFF" stroke-width="1.8" fill="rgba(48,220,255,0.22)"/>
+</svg>

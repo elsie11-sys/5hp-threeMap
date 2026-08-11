@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- 眼睛外轮廓 -->
+  <path d="M4 32 Q16 14 32 14 Q48 14 60 32 Q48 50 32 50 Q16 50 4 32 Z"
+        stroke="#30DCFF" stroke-width="2.4" fill="rgba(48,220,255,0.1)"/>
+
+  <!-- 虹膜 -->
+  <circle cx="32" cy="32" r="11" stroke="#30DCFF" stroke-width="2" fill="rgba(48,220,255,0.22)"/>
+
+  <!-- 瞳孔 -->
+  <circle cx="32" cy="32" r="5" fill="#30DCFF"/>
+
+  <!-- 高光 -->
+  <circle cx="29" cy="29" r="1.8" fill="#ffffff"/>
+
+  <!-- 下方百分比提示线 -->
+  <path d="M22 56 L42 56" stroke="#30DCFF" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+</svg>

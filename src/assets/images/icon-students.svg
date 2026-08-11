@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- 左后学生 -->
+  <circle cx="18" cy="22" r="6" stroke="#30DCFF" stroke-width="2" fill="rgba(48,220,255,0.18)"/>
+  <path d="M7 50 Q7 36 18 36 Q29 36 29 50" stroke="#30DCFF" stroke-width="2" fill="rgba(48,220,255,0.12)"/>
+
+  <!-- 右后学生 -->
+  <circle cx="46" cy="22" r="6" stroke="#30DCFF" stroke-width="2" fill="rgba(48,220,255,0.18)"/>
+  <path d="M35 50 Q35 36 46 36 Q57 36 57 50" stroke="#30DCFF" stroke-width="2" fill="rgba(48,220,255,0.12)"/>
+
+  <!-- 前排中央学生（更突出） -->
+  <circle cx="32" cy="16" r="7" stroke="#30DCFF" stroke-width="2.2" fill="rgba(48,220,255,0.28)"/>
+  <path d="M20 56 Q20 40 32 40 Q44 40 44 56" stroke="#30DCFF" stroke-width="2.2" fill="rgba(48,220,255,0.18)"/>
+</svg>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+  <!-- 等距立方体（绿色/青色系） -->
+  <defs>
+    <linearGradient id="topSchool" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5FE6B0"/>
+      <stop offset="1" stop-color="#3FBF8E"/>
+    </linearGradient>
+    <linearGradient id="leftSchool" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2E9E72"/>
+      <stop offset="1" stop-color="#1A6B4D"/>
+    </linearGradient>
+    <linearGradient id="rightSchool" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3FBF8E"/>
+      <stop offset="1" stop-color="#2A8C66"/>
+    </linearGradient>
+  </defs>
+  <!-- 顶面 -->
+  <path d="M40 8 L66 22 L40 36 L14 22 Z" fill="url(#topSchool)" stroke="#7FF5C2" stroke-width="0.8"/>
+  <!-- 左面 -->
+  <path d="M14 22 L14 54 L40 68 L40 36 Z" fill="url(#leftSchool)" stroke="#5FE6B0" stroke-width="0.8"/>
+  <!-- 右面 -->
+  <path d="M66 22 L66 54 L40 68 L40 36 Z" fill="url(#rightSchool)" stroke="#5FE6B0" stroke-width="0.8"/>
+  <!-- 高光描边 -->
+  <path d="M40 8 L66 22 L66 54 L40 68 L14 54 L14 22 Z" fill="none" stroke="rgba(127,245,194,0.4)" stroke-width="0.6"/>
+</svg>

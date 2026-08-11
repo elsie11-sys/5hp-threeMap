@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- 牙齿主体 -->
+  <path d="M22 10 C28 6 36 6 42 10 C50 16 50 26 47 36 C44 46 40 56 36 56 C33 56 33 50 32 46 C31 50 31 56 28 56 C24 56 20 46 17 36 C14 26 14 16 22 10 Z"
+        stroke="#30DCFF" stroke-width="2.2" stroke-linejoin="round" fill="rgba(48,220,255,0.15)"/>
+  <!-- 高光 -->
+  <path d="M24 16 C26 18 27 22 27 26" stroke="#30DCFF" stroke-width="1.4" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <!-- 牙根分叉 -->
+  <line x1="32" y1="32" x2="32" y2="42" stroke="#30DCFF" stroke-width="1.2" opacity="0.5"/>
+</svg>

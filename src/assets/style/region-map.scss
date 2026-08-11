@@ -1,0 +1,234 @@
+/* ==========================================
+   RegionMap 全局样式（与原 map.vue 风格保持一致）
+   用于省/市/县区 3D 地图的悬浮标签、中心标签等
+   ========================================== */
+
+.map-label {
+  padding: 5px;
+  color: #fff;
+  will-change: transform;
+  font-size: 32px;
+  font-weight: bold;
+  letter-spacing: 3px;
+  -webkit-box-reflect: below 0 -webkit-linear-gradient(transparent, transparent 20%, rgba(255, 255, 255, 0.3));
+
+  .other-label {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+
+    span {
+      font-size: 32px;
+
+      &:last-child {
+        font-size: 11px;
+        font-weight: normal;
+        letter-spacing: 1px;
+        color: #a7d5ef;
+        margin-top: 2px;
+      }
+    }
+  }
+}
+
+.region-label {
+  color: #fff;
+  font-size: 14px;
+  will-change: transform;
+  pointer-events: none;
+
+  .other-label {
+    display: flex;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.6);
+    will-change: transform;
+  }
+}
+
+.china-label {
+  color: #fff;
+  font-size: 12px;
+  will-change: transform;
+
+  .other-label {
+    display: flex;
+    align-items: center;
+    padding: 5px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.6);
+    will-change: transform;
+  }
+
+  .province-hover-name {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translate(-50%, -50%);
+    font-size: 20px;
+    font-weight: 700;
+    color: #fff !important;
+    background: transparent !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    // ✅ 减弱 text-shadow — 之前三重阴影太重,看起来像"蒙在文字上"
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.95);
+    white-space: nowrap;
+    letter-spacing: 1px;
+    pointer-events: none;
+    line-height: 1;
+  }
+
+  &.blur {
+    filter: blur(2px);
+    opacity: 0.5;
+  }
+
+  .label-icon {
+    display: block;
+    width: 20px;
+    height: 20px;
+    margin: 10px;
+  }
+}
+
+.school-label {
+  color: #fff;
+  font-size: 12px;
+  will-change: transform;
+  pointer-events: none;
+
+  .province-hover-name {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translate(-50%, -50%);
+    font-size: 12px;
+    font-weight: 500;
+    color: #fff;
+    background: rgba(48, 220, 255, 0.18);
+    border: 1px solid rgba(48, 220, 255, 0.4);
+    border-radius: 2px;
+    padding: 2px 6px;
+    text-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+    white-space: nowrap;
+    pointer-events: none;
+    line-height: 1;
+  }
+}
+
+.other-label {
+  transform: translateY(200%);
+  opacity: 0;
+  background: none;
+  will-change: transform;
+}
+
+/* ==========================================
+   城市标签卡 (城市名 + 万人数值 + 英文 + 排名小圆)
+   与参考项目 E:/5HP_Project 城市标签风格一致
+   ========================================== */
+.city-label-3d {
+  pointer-events: none;
+  user-select: none;
+  will-change: transform;
+
+  .city-label-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 4px 8px;
+    background: rgba(8, 24, 50, 0.7);
+    border: 1px solid rgba(11, 196, 233, 0.5);
+    border-radius: 4px;
+    backdrop-filter: blur(2px);
+    box-shadow: 0 0 8px rgba(11, 196, 233, 0.25);
+    transform: translate(-50%, -100%);
+    white-space: nowrap;
+    line-height: 1.05;
+  }
+  .city-label-row1 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .city-label-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 1.5px;
+    text-shadow: 0 0 6px rgba(0, 0, 0, 0.9), 0 0 12px rgba(11, 196, 233, 0.4);
+  }
+  .city-label-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #0bc4e9, #0891b2);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 8px;
+    box-shadow: 0 0 6px rgba(11, 196, 233, 0.6);
+  }
+  .city-label-row2 {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #fff;
+    letter-spacing: 0.5px;
+  }
+  .city-label-value {
+    font-size: 13px;
+    font-weight: 600;
+    color: #30DCFF;
+  }
+  .city-label-unit {
+    font-size: 10px;
+    color: rgba(200, 225, 255, 0.7);
+    margin-left: 2px;
+  }
+  .city-label-en {
+    font-family: D-DIN, sans-serif;
+    font-size: 9px;
+    color: rgba(200, 225, 255, 0.55);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+}
+
+/* 地图悬浮 tooltip */
+.region-tooltip-3d {
+  position: absolute;
+  z-index: 9999;
+  pointer-events: none;
+  background: rgba(8, 24, 50, 0.92);
+  border: 1px solid rgba(11, 196, 233, 0.7);
+  border-radius: 4px;
+  padding: 8px 12px;
+  color: #fff;
+  font-size: 12px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.7), 0 0 12px rgba(11, 196, 233, 0.3);
+  backdrop-filter: blur(4px);
+  min-width: 160px;
+  line-height: 1.5;
+  .tt-row { display: flex; justify-content: space-between; gap: 12px; }
+  .tt-k { color: rgba(200, 225, 255, 0.7); }
+  .tt-v { color: #30DCFF; font-weight: 600; }
+  .tt-title {
+    font-size: 13px; font-weight: 700; color: #fff;
+    border-bottom: 1px solid rgba(11, 196, 233, 0.3);
+    padding-bottom: 4px; margin-bottom: 4px;
+    text-shadow: 0 0 6px rgba(11, 196, 233, 0.5);
+  }
+  .tt-grade {
+    display: inline-block; padding: 1px 6px; font-size: 10px;
+    border-radius: 2px; font-weight: 600;
+  }
+}

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+  <!-- 等距立方体（金黄色系） -->
+  <defs>
+    <linearGradient id="topMyopia" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE694"/>
+      <stop offset="1" stop-color="#F5C842"/>
+    </linearGradient>
+    <linearGradient id="leftMyopia" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C99830"/>
+      <stop offset="1" stop-color="#8E6715"/>
+    </linearGradient>
+    <linearGradient id="rightMyopia" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F5C842"/>
+      <stop offset="1" stop-color="#B88820"/>
+    </linearGradient>
+  </defs>
+  <!-- 顶面 -->
+  <path d="M40 8 L66 22 L40 36 L14 22 Z" fill="url(#topMyopia)" stroke="#FFF0B8" stroke-width="0.8"/>
+  <!-- 左面 -->
+  <path d="M14 22 L14 54 L40 68 L40 36 Z" fill="url(#leftMyopia)" stroke="#FFE694" stroke-width="0.8"/>
+  <!-- 右面 -->
+  <path d="M66 22 L66 54 L40 68 L40 36 Z" fill="url(#rightMyopia)" stroke="#FFE694" stroke-width="0.8"/>
+  <!-- 高光描边 -->
+  <path d="M40 8 L66 22 L66 54 L40 68 L14 54 L14 22 Z" fill="none" stroke="rgba(255,240,184,0.4)" stroke-width="0.6"/>
+</svg>
