@@ -102,6 +102,51 @@ defineExpose({
 </script>
 
 <style lang="scss">
+/* ✅ 光柱顶部"数字 + 排名"标签 — 顶层作用域,确保 Label3D 插入的元素能命中 */
+.bar-value-label {
+  .bar-value-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 12px;
+    background: rgba(0, 18, 40, 0.78);
+    border: 1px solid rgba(48, 220, 255, 0.55);
+    border-radius: 12px;
+    box-shadow: 0 0 8px rgba(48, 220, 255, 0.4);
+    white-space: nowrap;
+    user-select: none;
+    pointer-events: none;
+    transform: translate(-50%, -100%);
+  }
+  .bar-value-text {
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: "AlibabaPuHuiTi", sans-serif;
+    text-shadow: 0 0 4px rgba(48, 220, 255, 0.5);
+  }
+  .bar-value-rank {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    background: rgba(48, 220, 255, 0.18);
+    border-radius: 6px;
+    border: 1px solid rgba(48, 220, 255, 0.4);
+    .rank-name {
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 10px;
+      font-weight: 500;
+    }
+    .rank-num {
+      color: #30dcff;
+      font-size: 12px;
+      font-weight: 700;
+      text-shadow: 0 0 4px rgba(48, 220, 255, 0.6);
+    }
+  }
+}
+
 .map {
   position: absolute;
   z-index: 1;

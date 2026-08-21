@@ -30,4 +30,6 @@ export default [
   { name: "宁夏回族自治区", enName: "Ningxia", center: [106.278179, 38.46637], centroid: [106.169866, 37.291332], value: 4200 },
   { name: "青海省", enName: "Qinghai", center: [101.778916, 36.623178], centroid: [96.043533, 35.726403], value: 3800 },
   { name: "西藏自治区", enName: "Tibet", center: [91.132212, 29.660361], centroid: [88.388277, 31.56375], value: 3200 },
+  // ✅ 台湾省（参考 E:\ThreeProject\src\views\gdMap\map\chinaData.js,GeoJSON 已包含台湾省多边形,补全散点数据）
+  { name: "台湾省", enName: "Taiwan", center: [121.0, 23.7], centroid: [120.96, 23.7], value: 3000 },
 ]

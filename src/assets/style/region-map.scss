@@ -128,6 +128,28 @@
 }
 
 /* ==========================================
+   县区级看板学校标签（参照参考图2样式）
+   白色文字，无背景框，悬浮在地图表面上方，始终可见
+   ========================================== */
+.school-map-label {
+  pointer-events: none;
+  user-select: none;
+  will-change: transform;
+  opacity: 1 !important;
+  white-space: nowrap;
+
+  .school-map-name {
+    display: inline-block;
+    color: rgba(200, 230, 255, 0.9);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    text-shadow: 0 0 6px rgba(48, 220, 255, 0.6), 0 0 2px rgba(0, 0, 0, 0.9);
+    white-space: nowrap;
+  }
+}
+
+/* ==========================================
    城市标签卡 (城市名 + 万人数值 + 英文 + 排名小圆)
    与参考项目 E:/5HP_Project 城市标签风格一致
    ========================================== */

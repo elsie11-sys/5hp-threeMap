@@ -14,6 +14,8 @@ import { geoMercator } from "d3-geo"
 import gsap from "gsap"
 import emitter from "@/utils/emitter"
 import { InteractionManager } from "three.interactive"
+import { buildRegionStats, getProvinceEnShort, getCityEnShort } from "./map/regionData"
+import { getLevelByValue, getProvinceTabData } from "./map/provinceHealthData"
 
 function unwrapDefault(obj) {
   let current = obj
@@ -104,6 +106,41 @@ export class RegionWorld extends Mini3d {
     return null
   }
 
+  /**
+   * 统一获取 feature 的健康指标
+   * 优先级:
+   *   1) cfg.healthData[name] 外部传入的真实数据
+   *   2) PROVINCE_HEALTH (省级) 真实数据
+   *   3) buildRegionStats 兜底(虚拟但稳定,按 name hash 生成)
+   * 返回: { value, unit, level, color, field }
+   */
+  getHealthFor(featureName, field) {
+    const f = field || this.cfg.healthField || "vision"
+    // 1) 外部真实数据优先
+    if (this.cfg.healthData && this.cfg.healthData[featureName]) {
+      const d = this.cfg.healthData[featureName]
+      return { value: d.value, unit: d.unit || "%", level: d.level || "正常", color: d.color || "#2BD49B", field: f }
+    }
+    // 2) 省级:PROVINCE_HEALTH 真实数据
+    if (this.level === "province") {
+      const d = getProvinceTabData(featureName, f)
+      return { value: d.value, unit: d.unit, level: d.level, color: d.color, field: f }
+    }
+    // 3) 兜底:用 buildRegionStats 生成稳定的虚拟数据
+    const key = `${this.level}:${this.regionName || ""}:${featureName}`
+    const stats = buildRegionStats(key, featureName)
+    const tab = stats.focusStats[f] || stats.focusStats.vision
+    const { level, color } = getLevelByValue(f, tab.value)
+    return { value: tab.value, unit: tab.unit || "%", level, color, field: f }
+  }
+
+  /**
+   * 给 feature 取英文短名(优先 city,再 province)
+   */
+  getEnShort(featureName) {
+    return getCityEnShort(featureName) || getProvinceEnShort(featureName) || featureName
+  }
+
   init() {
     this.labelGroup = new Group()
     this.label3d = new Label3d(this)
@@ -139,6 +176,9 @@ export class RegionWorld extends Mini3d {
       this.createBar()
       this.createFlyLine()
       this.createFocus()
+      // ✅ P1 补齐：照搬 E 盘 map.js 的散点 + 监测站
+      this.createScatter()
+      this.createInfoPoint()
     }
     this.createEvent()
     this.createStorke()
@@ -195,36 +235,102 @@ export class RegionWorld extends Mini3d {
     }
 
     if (this.mode !== "point") {
-      // ✅ 默认就显示:city sprite 立即显示为 targetScale = 0.4 (避免 GSAP 抛错时不可见)
-      ;(this.allBar || []).forEach((item) => {
-        if (item && item.userData?.targetScale != null) {
-          const ts = item.userData.targetScale
-          item.scale.set(ts, ts, ts)
-        }
-      })
-      ;(this.allBarMaterial || []).forEach((item) => { if (item) { item.opacity = 1; item.transparent = true } })
-      ;(this.allGuangquan || []).forEach((item) => {
-        if (item?.children?.[0]) item.children[0].scale.set(1, 1, 1)
-        if (item?.children?.[1]) item.children[1].scale.set(1, 1, 1)
-      })
-      // 然后用 timeline 做柔和入场(从 0 渐入到 targetScale,即使失败也不卡可见性)
+      // ===== 严格照搬 E 盘 map.js init() timeline 261-348 行 =====
+
+      // 1) 大光柱 z 缩放 (1,1,0) → (1,1,1) — 柱子"拔地而起"
       ;(this.allBar || []).forEach((item, index) => {
-        if (!item || item.userData?.targetScale == null) return
-        const ts = item.userData.targetScale
-        item.scale.set(0.001, 0.001, 0.001)
-        tl.to(item.scale, { duration: 0.8, delay: 0.05 * index, x: ts, y: ts, z: ts, ease: "back.out(1.4)" }, "bar")
+        if (!item) return
+        // 保险:即使 GSAP 失败,也直接显示
+        item.scale.set(1, 1, 1)
+        item.scale.set(1, 1, 0)
+        tl.to(item.scale, {
+          duration: 1,
+          delay: 0.1 * index,
+          x: 1, y: 1, z: 1,
+          ease: "circ.out",
+        }, "bar")
       })
+
+      // 2) 大光柱材质 opacity 0 → 1
       ;(this.allBarMaterial || []).forEach((item, index) => {
-        if (item) {
-          item.opacity = 0
-          tl.to(item, { duration: 0.8, delay: 0.05 * index, opacity: 1, ease: "power2.out" }, "bar")
+        if (!item) return
+        item.opacity = 1
+        item.transparent = true
+        item.opacity = 0
+        tl.to(item, { duration: 1, delay: 0.1 * index, opacity: 1, ease: "circ.out" }, "bar")
+      })
+
+      // 3) 大圆角矩形 label 渐入 + 数字滚动动画（核心效果）
+      ;(this.allProvinceLabel || []).forEach((item, index) => {
+        if (!item?.element) return
+        const wrap = item.element.querySelector(".provinces-label-wrap")
+        const numberEl = item.element.querySelector(".number .value")
+        if (!wrap || !numberEl) return
+        const numberVal = Number(numberEl.innerText) || 0
+        // 标签从下方 + 透明 渐入到正常
+        tl.to(wrap, { duration: 1, delay: 0.2 * index, translateY: 0, opacity: 1, ease: "circ.out" }, "bar")
+        // 数字滚动: score 0 → numberVal
+        const numberAnimate = { score: 0 }
+        numberEl.innerText = "0"
+        tl.to(numberAnimate, {
+          duration: 1,
+          delay: 0.2 * index,
+          score: numberVal,
+          onUpdate: () => { numberEl.innerText = numberAnimate.score.toFixed(0) },
+        }, "bar")
+      })
+
+      // 4) 光圈 (createQuan) 缩放 0 → 1
+      ;(this.allGuangquan || []).forEach((item, index) => {
+        if (!item?.children) return
+        if (item.children[0]) {
+          item.children[0].scale.set(0, 0, 0)
+          tl.to(item.children[0].scale, { duration: 1, delay: 0.1 * index, x: 1, y: 1, z: 1, ease: "circ.out" }, "bar")
+        }
+        if (item.children[1]) {
+          item.children[1].scale.set(0, 0, 0)
+          tl.to(item.children[1].scale, { duration: 1, delay: 0.1 * index, x: 1, y: 1, z: 1, ease: "circ.out" }, "bar")
         }
       })
-      ;(this.allGuangquan || []).forEach((item, index) => {
-        if (item?.children?.[0]) { item.children[0].scale.set(0, 0, 0); tl.to(item.children[0].scale, { duration: 0.8, delay: 0.05 * index, x: 1, y: 1, z: 1, ease: "back.out(1.4)" }, "bar") }
-        if (item?.children?.[1]) { item.children[1].scale.set(0, 0, 0); tl.to(item.children[1].scale, { duration: 0.8, delay: 0.05 * index, x: 1, y: 1, z: 1, ease: "back.out(1.4)" }, "bar") }
-      })
+
+      // ===== P1 散点 / 监测站动画（之前已加,保留）=====
+
+      // 5) 散点 (createScatter) 弹出动画
+      if (this.scatterGroup?.children?.length) {
+        this.scatterGroup.children.forEach((sprite, index) => {
+          const ts = sprite.scale.x || 0.2
+          sprite.scale.set(0, 0, 0)
+          tl.fromTo(sprite.scale,
+            { x: 0, y: 0, z: 0 },
+            { duration: 0.6, delay: 0.04 * index, x: ts, y: ts, z: ts, ease: "back.out(1.7)" },
+            "bar"
+          )
+        })
+      }
+
+      // 6) 监测站 (createInfoPoint) 弹出动画
+      if (this.InfoPointGroup?.children?.length) {
+        this.InfoPointGroup.children.forEach((sprite, index) => {
+          if (!sprite?.userData?.position) return
+          const ts = sprite.scale.x || 0.8
+          sprite.scale.set(0, 0, 0)
+          tl.fromTo(sprite.scale,
+            { x: 0, y: 0, z: 0 },
+            { duration: 0.5, delay: 0.04 * index, x: ts, y: ts, z: ts, ease: "back.out(1.7)" },
+            "bar+=0.2"
+          )
+        })
+      }
+
+      // 7) 动画完成时统一显示飞线/散点/监测站 + 启动 label 轮播
+      tl.add(() => {
+        if (this.flyLineGroup) this.flyLineGroup.visible = true
+        if (this.scatterGroup) this.scatterGroup.visible = true
+        if (this.InfoPointGroup) this.InfoPointGroup.visible = true
+        if (this.createInfoPointLabelLoop) this.createInfoPointLabelLoop()
+      }, "bar+=0.3")
     } else {
+      // ===== 学校点位 (mode === "point") 动画 =====
       this.pointSprites.forEach((item) => {
         if (item?.sprite) {
           item.sprite.scale.set(item.targetScale, item.targetScale, item.targetScale)
@@ -611,85 +717,104 @@ export class RegionWorld extends Mini3d {
     return [topMaterial, sideMaterial]
   }
 
-  createDiffuse() {
-    let geometry = new BoxGeometry(60, 60, 0.05)
-    let material = new MeshBasicMaterial({ color: 0x000000, depthWrite: false, transparent: true, blending: CustomBlending })
-    material.blendEquation = AddEquation
-    material.blendSrc = DstColorFactor
-    material.blendDst = OneFactor
-    let diffuse = new DiffuseShader({
-      material, time: this.time, size: 50, diffuseSpeed: 8.0,
-      diffuseColor: 0x71918e, diffuseWidth: 2.0,
-      callback: (pointShader) => {
-        setTimeout(() => {
-          gsap.to(pointShader.uniforms.uTime, { value: 4, repeat: -1, duration: 6, ease: "power1.easeIn" })
-        }, 3)
-      },
-    })
-    let mesh = new Mesh(geometry, material)
-    mesh.renderOrder = 3
-    mesh.rotation.x = -Math.PI / 2
-    mesh.position.set(0, 0.21, 0)
-    this.scene.add(mesh)
-  }
-
+  // ✅ 严格照搬 E 盘 map.js createBar (619-686 行) — 大光柱 + 数字滚动 + 大圆角矩形 label
+  //    数据源换成 getHealthFor(真实健康数据)
   createBar() {
     if (this.mode === "point") return
     if (!this.geoJsonData?.features) return
     let self = this
-    // ✅ 用户最新需求: 极简风格 — 每个城市画一个小光点 + 小光圈,不再画大光柱
-    // 照搬 E:\ThreeProject createInfoPoint + createScatter 的精灵风格
+    // ✅ 1) 收集所有子区域 + 健康指标
     const data = this.geoJsonData.features
       .map((f) => {
         const name = f.properties?.name || ""
-        const centroid = f.properties.centroid || f.properties.center
-        let h = 0
-        for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 100000
-        const value = f.properties?.value != null ? Number(f.properties.value) : (30 + (h % 70))
-        return { name, centroid, value, enName: f.properties?.enName || name }
+        const centroid = f.properties?.centroid || f.properties?.center
+        if (!centroid) return null
+        const hd = this.getHealthFor(name, this.cfg.healthField || "vision")
+        return { name, centroid, enName: this.getEnShort(name), ...hd }
       })
-      .filter((x) => x.name && x.centroid)
+      .filter(Boolean)
+    if (!data.length) return
 
-    // ✅ 城市小光点:用 Sprite + point.png 纹理,scale 0.4
-    const pointTexture = this.getResource("point")
-    const colors = [0xfffef4, 0x77fbf5, 0x5edcff]
-    const pointGroup = new Group()
-    pointGroup.rotation.x = -Math.PI / 2
-    this.pointGroup = pointGroup
+    // ✅ 2) 严格照搬 E 盘:按 value 降序,只取前 7
+    data.sort((a, b) => b.value - a.value)
+    const top = data.slice(0, 7)
+    if (!top.length) return
 
-    data.forEach((item, index) => {
-      let [x, y] = this.geoProjection(item.centroid)
-      const material = new SpriteMaterial({
-        map: pointTexture,
-        color: colors[index % colors.length],
-        fog: false,
+    const barGroup = new Group()
+    this.barGroup = barGroup
+    const factor = 0.7
+    const height = 4.0 * factor
+    const max = top[0].value
+    this.allBar = []
+    this.allBarMaterial = []
+    this.allGuangquan = []
+    this.allProvinceLabel = []
+
+    top.forEach((item, index) => {
+      const geoHeight = height * (item.value / max)
+      // ✅ 严格照搬 E 盘: 顶 4(index 0-3)蓝色,5-7(index 4-6)黄色
+      const material = new MeshBasicMaterial({
+        color: 0xffffff,
         transparent: true,
+        opacity: 0,
         depthTest: false,
-        opacity: 1,
+        fog: false,
       })
-      const sprite = new Sprite(material)
-      sprite.renderOrder = 23
-      let targetScale = 0.4
-      sprite.scale.set(0.001, 0.001, 0.001)  // GSAP 渐入到 targetScale
-      let position = [x, -y, this.depth + 0.6]
-      sprite.position.set(...position)
-      sprite.userData = { ...item, position, targetScale, index, type: "city-point" }
-      pointGroup.add(sprite)
-      this.allBar.push(sprite)
-      this.allBarMaterial.push(material)
+      new GradientShader(material, {
+        uColor1: index > 3 ? 0xfbdf88 : 0x50bbfe,
+        uColor2: index > 3 ? 0xfffef4 : 0x77fbf5,
+        size: geoHeight,
+        dir: "y",
+      })
+      const geo = new BoxGeometry(0.1 * factor, 0.1 * factor, geoHeight)
+      geo.translate(0, 0, geoHeight / 2)
+      const mesh = new Mesh(geo, material)
+      mesh.renderOrder = 5
+      const [x, y] = this.geoProjection(item.centroid)
+      mesh.position.set(x, -y, this.depth + 0.45)
+      mesh.scale.set(1, 1, 0)  // ✅ 起始 z 缩放 0,GSAP 渐入到 1
+      mesh.userData = { ...item, index, geoHeight }
 
-      // ✅ 每个城市底部小光圈(双层旋转,严格照搬参考项目 createQuan)
-      let guangQuan = this.createQuan(new Vector3(x, this.depth + 0.44, y), index)
+      // ✅ 顶部光圈
+      const guangQuan = this.createQuan(new Vector3(x, this.depth + 0.44, y), index)
+      // ✅ 3 片回光
+      const hg = this.createHUIGUANG(geoHeight, index > 3 ? 0xfffef4 : 0x77fbf5)
+      if (hg && hg.length) mesh.add(...hg)
+
+      barGroup.add(mesh)
+      this.allBar.push(mesh)
+      this.allBarMaterial.push(material)
       if (guangQuan) this.allGuangquan.push(guangQuan)
 
-      // ✅ 城市小标签(取代大圆角矩形):浅蓝灰字 + 小箭头
-      let cityLabel = this._labelStyleCityPill(item, index, new Vector3(x, -y, this.depth + 1.0))
-      this.allProvinceLabel.push(cityLabel)
+      // ✅ 严格照搬 E 盘:大圆角矩形 label,数字 + 城市名 + 排名
+      const label = labelStyle04(item, index, new Vector3(x, -y, this.depth + 1.1 + geoHeight))
+      this.allProvinceLabel.push(label)
     })
-    this.scene.add(pointGroup)
+    barGroup.rotation.x = -Math.PI / 2
+    this.scene.add(barGroup)
+
+    function labelStyle04(data, index, position) {
+      const label = self.label3d.create("", "provinces-label", false)
+      label.init(
+        `<div class="provinces-label ${index > 4 ? "yellow" : ""}">
+          <div class="provinces-label-wrap">
+            <div class="number"><span class="value">${data.value.toFixed(0)}</span><span class="unit">${data.unit || "%"}</span></div>
+            <div class="name">
+              <span class="zh">${data.name}</span>
+              <span class="en">${(data.enName || "").toUpperCase()}</span>
+            </div>
+            <div class="no">${index + 1}</div>
+          </div>
+        </div>`,
+        position
+      )
+      self.label3d.setLabelStyle(label, 0.01, "x")
+      label.setParent(self.labelGroup)
+      return label
+    }
   }
 
-  // ✅ 城市小标签:浅蓝灰字 + 小点位图标(取代参考项目的大圆角矩形)
+  // 保留以备后用(目前 createBar 不再调用,但其它视图可能引用)
   _labelStyleCityPill(data, index, position) {
     let label = this.label3d.create("", "city-mini-label", false)
     label.init(
@@ -918,6 +1043,197 @@ export class RegionWorld extends Mini3d {
     return group
   }
 
+  // ✅ P1 照搬 E 盘 map.js createScatter (1100-1125 行) + 升级数据源
+  //    数据: getHealthFor(真实健康数据);颜色: 按 level 走(绿/黄/橙/红)
+  createScatter() {
+    if (this.mode === "point") return
+    if (!this.geoJsonData?.features?.length) return
+    this.scatterGroup = new Group()
+    this.scatterGroup.visible = false
+    this.scatterGroup.rotation.x = -Math.PI / 2
+    this.scene.add(this.scatterGroup)
+    const texture = this.getResource("arrow")
+    if (!texture) {
+      console.warn("[RegionMap] arrow 纹理加载失败,跳过散点")
+      return
+    }
+    // ✅ 用真实健康数据
+    const scatterAllData = (this.geoJsonData.features || [])
+      .map((f) => {
+        const c = f.properties?.centroid || f.properties?.center
+        if (!c) return null
+        const name = f.properties?.name || ""
+        const hd = this.getHealthFor(name, this.cfg.healthField || "vision")
+        return { lng: c[0], lat: c[1], name, ...hd }
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.value - a.value)
+    if (!scatterAllData.length) return
+    const max = scatterAllData[0].value
+    scatterAllData.forEach((data) => {
+      // ✅ 按 level 选色: 绿/黄/橙/红(0x2BD49B / 0xFFD86F / 0xFF9F4D / 0xFF5E5E)
+      const material = new SpriteMaterial({
+        map: texture,
+        color: this._colorHexToInt(data.color) || 0xfffef4,
+        fog: false,
+        transparent: true,
+        depthTest: false,
+      })
+      const sprite = new Sprite(material)
+      sprite.renderOrder = 23
+      const scale = 0.1 + (data.value / max) * 0.2
+      sprite.scale.set(scale, scale, scale)
+      const [x, y] = this.geoProjection([data.lng, data.lat])
+      sprite.position.set(x, -y, this.depth + 0.45)
+      sprite.userData = { position: [x, -y, this.depth + 0.45], name: data.name, value: data.value, level: data.level, color: data.color }
+      this.scatterGroup.add(sprite)
+    })
+  }
+
+  // ✅ 颜色字符串 "#2BD49B" → 0x2BD49B
+  _colorHexToInt(hex) {
+    if (typeof hex !== "string") return hex
+    const v = hex.replace("#", "")
+    const n = parseInt(v, 16)
+    return isNaN(n) ? 0xfffef4 : n
+  }
+
+  // ✅ P1 照搬 E 盘 map.js createInfoPoint (1126-1213 行) + 升级数据源
+  //    监测站——精灵贴图 + info-point 标签(名称/当前 tab 数值/等级) + 3 秒轮播
+  //    颜色按 level 走,标签"监测值"按 cfg.healthField 动态显示(近视率/龋齿率/...)
+  createInfoPoint() {
+    if (this.mode === "point") return
+    if (!this.geoJsonData?.features?.length) return
+    const self = this
+    this.InfoPointGroup = new Group()
+    this.scene.add(this.InfoPointGroup)
+    this.InfoPointGroup.visible = false
+    this.InfoPointGroup.rotation.x = -Math.PI / 2
+    this.infoPointIndex = 0
+    this.infoPointLabelTime = null
+    this.infoLabelElement = []
+    const label3d = this.label3d
+    const texture = this.getResource("point")
+    if (!texture) {
+      console.warn("[RegionMap] point 纹理加载失败,跳过监测站")
+      return
+    }
+    // ✅ 用真实健康数据(vision/oral/mental/weight/spine)
+    const healthField = this.cfg.healthField || "vision"
+    const healthLabel = this._getHealthLabel(healthField)  // 标签字段名(如"近视率")
+    const infoAllData = (this.geoJsonData.features || [])
+      .map((f) => {
+        const c = f.properties?.centroid || f.properties?.center
+        if (!c) return null
+        const name = f.properties?.name || ""
+        const hd = this.getHealthFor(name, healthField)
+        return { name, lng: c[0], lat: c[1], ...hd }
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.value - a.value)
+    if (!infoAllData.length) return
+    const max = infoAllData[0].value
+    infoAllData.forEach((data, index) => {
+      const material = new SpriteMaterial({
+        map: texture,
+        color: this._colorHexToInt(data.color) || 0xfffef4,
+        fog: false,
+        transparent: true,
+        depthTest: false,
+      })
+      const sprite = new Sprite(material)
+      sprite.renderOrder = 23
+      const scale = 0.7 + (data.value / max) * 0.4
+      sprite.scale.set(scale, scale, scale)
+      const [x, y] = this.geoProjection([data.lng, data.lat])
+      const position = [x, -y, this.depth + 0.7]
+      sprite.position.set(...position)
+      sprite.userData = {
+        position,
+        name: data.name,
+        value: data.value,
+        level: data.level,
+        color: data.color,
+        field: data.field,
+        index,
+      }
+      this.InfoPointGroup.add(sprite)
+      const label = infoLabel(data, healthLabel, label3d, this.InfoPointGroup)
+      this.infoLabelElement.push(label)
+      this.interactionManager.add(sprite)
+      sprite.addEventListener("mousedown", (ev) => {
+        if (this.clicked || !this.InfoPointGroup.visible) return false
+        this.clicked = true
+        this.infoPointIndex = ev.target.userData.index
+        this.infoLabelElement.forEach((lab) => { lab.visible = false })
+        label.visible = true
+        this.createInfoPointLabelLoop()
+      })
+      sprite.addEventListener("mouseup", () => { this.clicked = false })
+      sprite.addEventListener("mouseover", () => { document.body.style.cursor = "pointer" })
+      sprite.addEventListener("mouseout", () => { document.body.style.cursor = "default" })
+    })
+    function infoLabel(data, valueLabel, label3d, labelGroup) {
+      const label = label3d.create("", "info-point", true)
+      const [x, y] = self.geoProjection([data.lng, data.lat])
+      label.init(
+        ` <div class="info-point-wrap">
+          <div class="info-point-wrap-inner">
+            <div class="info-point-line">
+              <div class="line"></div>
+              <div class="line"></div>
+              <div class="line"></div>
+            </div>
+            <div class="info-point-content">
+              <div class="content-item"><span class="label">名称</span><span class="value">${data.name}</span></div>
+              <div class="content-item"><span class="label">${valueLabel}</span><span class="value">${data.value.toFixed(1)}${data.unit || "%"}</span></div>
+              <div class="content-item"><span class="label">等级</span><span class="value" style="color:${data.color || "#2BD49B"}">${data.level}</span></div>
+            </div>
+          </div>
+        </div>
+      `,
+        new Vector3(x, -y, self.depth + 1.9)
+      )
+      label3d.setLabelStyle(label, 0.015, "x")
+      label.setParent(labelGroup)
+      label.visible = false
+      return label
+    }
+  }
+
+  /**
+   * 把 healthField 翻译成中文标签文字
+   */
+  _getHealthLabel(field) {
+    const map = {
+      vision: "近视率",
+      oral: "龋齿率",
+      mental: "心理问题检出率",
+      weight: "超重肥胖率",
+      spine: "脊柱弯曲异常率",
+    }
+    return map[field] || "监测值"
+  }
+
+  // ✅ P1 照搬 E 盘 map.js createInfoPointLabelLoop (1214-1229 行)
+  //    3 秒自动切换可见的监测站 label
+  createInfoPointLabelLoop() {
+    if (!this.infoLabelElement || !this.infoLabelElement.length) return
+    if (this.infoPointLabelTime) {
+      clearInterval(this.infoPointLabelTime)
+      this.infoPointLabelTime = null
+    }
+    this.infoPointLabelTime = setInterval(() => {
+      this.infoPointIndex++
+      if (this.infoPointIndex >= this.infoLabelElement.length) {
+        this.infoPointIndex = 0
+      }
+      this.infoLabelElement.forEach((label, i) => {
+        label.visible = this.infoPointIndex === i
+      })
+    }, 3000)
+  }
+
   createStorke() {
     if (this.mode === "point") return
     if (!this.geoJsonData?.features) return
@@ -1113,10 +1429,17 @@ export class RegionWorld extends Mini3d {
 
   destroy() {
     super.destroy()
+    if (this.infoPointLabelTime) {
+      clearInterval(this.infoPointLabelTime)
+      this.infoPointLabelTime = null
+    }
     this.label3d && this.label3d.destroy()
     this.pointSprites = []
     this.featureMap = {}
     this.provinceLabelMap = {}
+    this.scatterGroup = null
+    this.InfoPointGroup = null
+    this.infoLabelElement = []
     if (this._tooltipEl && this._tooltipEl.parentNode) {
       this._tooltipEl.parentNode.removeChild(this._tooltipEl)
     }

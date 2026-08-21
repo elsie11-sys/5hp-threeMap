@@ -188,8 +188,32 @@ async function loadRegion() {
   const enShort = getCityEnShort(city.value.name)
   const mapName = city.value.name
   const mapEnName = `${enShort} CITY`
+
+  // ✅ 飞线起点：找离 city.value.center(市政府所在地) 最近的县区
+  //    这样飞线从"市中心的县区"向周边县区发射,而不是从市几何中心发出
+  //    例:潍坊 city.center(奎文区附近)→ 找到奎文区作为飞线起点
+  const districts = getDistrictsByCity(cityCode.value)
+  let centerDistrict = null
+  let minDist = Infinity
+  for (const d of districts) {
+    const c = d.centroid || d.center
+    if (!c) continue
+    const dx = c[0] - city.value.center[0]
+    const dy = c[1] - city.value.center[1]
+    const dist = dx * dx + dy * dy
+    if (dist < minDist) {
+      minDist = dist
+      centerDistrict = d
+    }
+  }
+  const flyLineStartCoord = centerDistrict
+    ? (centerDistrict.centroid || centerDistrict.center)
+    : (city.value.centroid || city.value.center)
+
   const mapNameCN = city.value.name
-  const mapCenterCoord = [city.value.center[0], city.value.center[1] - 0.5]
+  // ✅ 市名坐标：与省级看板一致,中心 Y 往下偏移 1.5
+  //    标题由 World.js labelStyle02 的 TITLE_Y_OFFSET=-6.5 放到地图下方
+  const mapCenterCoord = [city.value.center[0], city.value.center[1] - 1.5]
 
   emitter.$emit("loadMap", {
     assets,
@@ -207,17 +231,23 @@ async function loadRegion() {
       autoFit: true,
       // ✅ 不隐藏分块
       hideDistrictDivisions: false,
-      // ✅ 市级看板：跳过光柱,只显示区县健康小点 + 黑色 tips
-      skipBarMarkers: true,
-      // ✅ 市级看板：去掉地图上的"健康小点 + 黑色 tips"散点，地图更干净
-      hideHealthMarkers: true,
+      // ✅ 启用区县健康小点(彩色小坐标 + hover 黑色 tip)
+      //    同全国地图: 4 色(青绿/黄/橙/红)对应正常/低度/中度/高度
+      //    跟 createBar 的光柱叠加:小坐标在光柱基部,hover 弹出黑色 tip 显示 区名+近视率+等级
+      hideHealthMarkers: false,
       // ✅ 市级看板：外边界 mapLine 用暗色（与内部区县分割线 0x30dcff 区分），
       //    避免两条亮色线条重叠重复。流光效果留给省级
       brightTopLine: false,
       // ✅ 市级地图大小（参照图片:地图居中,占据中央区域,仰角 35-40°）
       autoFitTargetSpan: 32,
-      flyLineCenter: city.value.center,
+      // ✅ 飞线起点改为"市中心的县区"(上方已查最近县区)
+      //    例:潍坊市 → 奎文区;广州市 → 越秀区/天河区
+      flyLineCenter: flyLineStartCoord,
       depth: 0.5,
+      // ✅ 市级看板统一优化模式：去掉轮播监测站 tips + 旧散点 + 光柱顶部"数值+县区名+排名"标签
+      //    改为统一的彩色小坐标 + hover 黑色 tips(同省地图中的一致)
+      //    只影响 World.js 市级路径,全国走 map.js,省级走 provinceMapMode,互不影响
+      cityMapMode: true,
       cameraStart: [-13.767695123014105, 12.990152163077308, 39.28228164159694],
       // ✅ 更站立角度:增大 y(俯视角) + 缩小 z(拉近距离),地图更平展
       cameraEnd: [-0.17427287762525134, 14.0, 16.0],

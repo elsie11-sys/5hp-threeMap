@@ -7,6 +7,7 @@ import guangquan1 from "@/assets/texture/guangquan01.png"
 import guangquan2 from "@/assets/texture/guangquan02.png"
 import huiguang from "@/assets/texture/huiguang.png"
 import point from "@/assets/texture/point1.png"
+import arrow from "@/assets/texture/arrow.png"
 import worldDark from "@/assets/texture/world-dark.png"
 import rotationBorder1 from "@/assets/texture/rotationBorder1.png"
 import rotationBorder2 from "@/assets/texture/rotationBorder2.png"
@@ -32,6 +33,7 @@ export class RegionAssets {
       { type: "Texture", name: "guangquan2", path: guangquan2 },
       { type: "Texture", name: "huiguang", path: huiguang },
       { type: "Texture", name: "point", path: point },
+      { type: "Texture", name: "arrow", path: arrow },
       { type: "Texture", name: "worldLine", path: chinaBlurLine },
       { type: "Texture", name: "worldDark", path: worldDark },
       { type: "Texture", name: "rotationBorder1", path: rotationBorder1 },

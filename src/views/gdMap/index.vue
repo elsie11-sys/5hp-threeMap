@@ -397,6 +397,9 @@ onMounted(() => {
     emitter.$emit("loadMap", {
       assets: assets.value,
       geoJson: geoData,
+      // ✅ 飞线中心：山东省地理中心(centroid,泰安一带) — 从山东省向周边省发射光线
+      //    不用 [117.000923, 36.675807](济南)是因为它在山东省西北角,视觉上离北京/天津很近,容易误判
+      flyLineCenter: [118.187759, 36.376092],
     });
     await hideLoading();
     mapSceneRef.value?.play();

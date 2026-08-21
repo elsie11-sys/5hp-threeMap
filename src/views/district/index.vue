@@ -363,7 +363,8 @@ async function loadRegion() {
       hideMapLabel: true,
       // ✅ 聚焦当前县区：目标跨度更小，块更大（省22 / 市20 / 区县16）
       autoFitTargetSpan: 16,
-      flyLineCenter: district.value.center,
+      // ✅ 用 centroid(几何中心)而不是 center(区政府),保证焦点/飞线落在县区版图正中央
+      flyLineCenter: district.value.centroid || district.value.center,
       depth: 0.5,
       cameraStart: [-13.767695123014105, 12.990152163077308, 39.28228164159694],
       cameraEnd: [-0.17427287762525134, 13.678992786206543, 20.688611202093714],

@@ -4,11 +4,10 @@ import vue from "@vitejs/plugin-vue";
 import { OUTPUT_DIR } from './build/constant';
 import path from "path";
 
-const TimeStamp = new Date().getTime();
-
 function resolve(url) {
   return path.resolve(__dirname, url);
 }
+
 // https://vitejs.dev/config/
 export default ({ mode }) => {
   // 获取环境变量
@@ -34,7 +33,7 @@ export default ({ mode }) => {
     },
     // ✅ 优化1：dev server 稳定性配置
     server: {
-      port: 5173,
+      port: 5176,
       host: true,
       // 关掉错误遮罩层：单个资源报错不再全屏挡住页面（仅 dev 生效）
       hmr: { overlay: false },
@@ -56,31 +55,36 @@ export default ({ mode }) => {
         resolveExtensions: [".mjs", ".js", ".jsx", ".json"],
       },
     },
+    // ✅ 修复：Sass legacy-js-api / @import 已废弃。
+    //    项目用的是 sass（Dart Sass）而非 sass-embedded，所以用 'modern' 而不是 'modern-compiler'。
+    //    silenceDeprecations 用于抑制当前项目大量遗留的 @import 警告（业务层 @use 迁移是另一个工作量）
+    css: {
+      preprocessorOptions: {
+        scss: {
+          api: 'modern',
+          silenceDeprecations: ['legacy-js-api', 'import', 'global-builtin', 'color-functions', 'slash-div'],
+        },
+      },
+    },
     build: {
       minify: 'esbuild',
       target: 'es2015',
       cssTarget: 'chrome80',
       outDir: OUTPUT_DIR,
-      terserOptions: {
-        compress: {
-          // keep_infinity: true,
-          // // Used to delete console in production environment
-          // drop_console: VITE_DROP_CONSOLE,
-          // drop_debugger: true,
-        },
-      },
       // Turning off brotliSize display can slightly reduce packaging time
       reportCompressedSize: false,
       chunkSizeWarningLimit: 2000,
       rollupOptions: {
         // 参考：https://blog.cinob.cn/archives/393
         output: {
+          // ✅ TimeStamp 改用函数式命名，每次 build 调用一次，
+          // 避免在模块顶层 const 求值（dev 下也求值，会引发不必要抖动）
           // 入口文件名
-          entryFileNames: `assets/[name]-${TimeStamp}.js`,
+          entryFileNames: () => `assets/[name]-${Date.now()}.js`,
           // 块文件名
-          chunkFileNames: `assets/[name]-[hash]-${TimeStamp}.js`,
+          chunkFileNames: () => `assets/[name]-[hash]-${Date.now()}.js`,
           // 资源文件名 css 图片等等
-          assetFileNames: `assets/[name]-[hash]-balabala-${TimeStamp}.[ext]`,
+          assetFileNames: () => `assets/[name]-[hash]-balabala-${Date.now()}.[ext]`,
         }
       }
     },

@@ -43,6 +43,7 @@ import {
   GradientShader,
   DiffuseShader,
   Focus,
+  transfromMapGeoJSON,
 } from "@/mini3d"
 
 import { geoMercator } from "d3-geo"
@@ -96,8 +97,24 @@ export class World extends Mini3d {
     //    配合更厚的 depth 使用，让省级 3D 块体更"立体"、更干净
     this.hideHealthMarkers = !!cfg.hideHealthMarkers
 
-    // ✅ 省级看板专用：最上层描线（mapLineMaterial）改用亮色 + 动态加载
-    //    颜色：亮青色 #30dcff，linewidth 1.8，dashed 流光扫过
+    // ✅ 省级看板专用：统一优化模式
+    //    开启后：
+    //      - 跳过 createInfoPoint()（图钉监测站 + 轮播黑色 tip）
+    //      - 跳过 createScatter()（旧散点，跟新的彩色小坐标重复）
+    //      - 跳过 createBar() 顶部的 labelBar()（"数值+市名+排名"胶囊标签）
+    //    只影响省级看板；全国看板用 map.js 走自己的路径，不受此开关影响
+    this.provinceMapMode = !!cfg.provinceMapMode
+
+    // ✅ 市级看板专用：跟省级同款统一优化模式
+    //    开启后：
+    //      - 跳过 createInfoPoint()（图钉监测站 + 轮播黑色 tip）
+    //      - 跳过 createScatter()（旧散点，跟新的彩色小坐标重复）
+    //      - 跳过 createBar() 顶部的 labelBar()（"数值+县区名+排名"胶囊标签）
+    //    只影响市级看板；省级走 provinceMapMode,全国走 map.js,互不影响
+    this.cityMapMode = !!cfg.cityMapMode
+
+    // ✅ 省级看板专用：保留 cfg.brightTopLine 兼容旧配置(现在已对齐全国地图,不再用此开关)
+    //    表层描边改为 LineBasicMaterial 白色简单线,动态流光由 createStorke() 的 pathLine3 纹理负责
     this.brightTopLine = !!cfg.brightTopLine
 
     // ✅ 县区级看板专用：地图中央"寒亭区"主标题标签在 GSAP timeline 完成后才显示
@@ -219,6 +236,21 @@ export class World extends Mini3d {
     this.createRegionLabels()
     // 创建地图（包含其他省份填充 + 当前省份3D凸起）
     this.createMap()
+    // ✅ 计算"区域视觉中心"(polylabel 算法),用于光柱/散点/监测站精确定位
+    //    替代手写 centroid(可能与真实地图位置有偏差)
+    this._visualCenters = this._computeRegionVisualCenters() || {}
+    // ✅ 县区级看板(hideBars=true)：用视觉中心覆盖 flyLineCenter,
+    //    让中心光柱/焦点环落在地图最胖的位置,而不是 centroid 偏的位置
+    if (this.hideBars && this.mapGeoJson?.features?.length) {
+      const firstFeat = this.mapGeoJson.features[0]
+      const name = firstFeat?.properties?.name
+      const vc = name ? this._visualCenters[name] : null
+      if (Array.isArray(vc) && vc.length === 2) {
+        this.flyLineCenter = vc
+      }
+      // ✅ 预计算学校展示位置（createFlyLine 和 createSchoolMarkers 共用）
+      this._schoolPositions = this._computeSchoolPositions()
+    }
     // 添加事件
     this.createEvent()
     // ✅ 全国看板地图优化：删除所有看板的光柱/散点/监测站/飞线/粒子/描边
@@ -227,6 +259,25 @@ export class World extends Mini3d {
     // ✅ 县区级看板 hideBars=true 时跳过散点图（避免与学校标记点重复）
     // ✅ 县区级看板 hideBars=true 时跳过区县健康标记（避免与学校标记点重复）
     //    市级看板 skipBarMarkers=true 时仍要保留健康标记（用户要的"小点+黑色 tips"效果）
+    // ✅ 省级看板 hideHealthMarkers=true 时跳过区县健康标记（地图更干净）
+    if ((!this.hideBars || this.skipBarMarkers) && !this.hideHealthMarkers) {
+      this.createDistrictHealthMarkers()
+    }
+
+    // ✅ 还原原版"光柱 / 散点 / 监测站 / 飞线 / 焦点 / 粒子 / 描边"等功能
+    //    4 个看板地图(全国/省/市/区县)都启用,具体由 hideBars/hideTips 标志微调
+    if (!this.hideBars) this.createBar()      // ✅ 光柱（县区级 hideBars=true 时改用学校标记点）
+    // ✅ 省级/市级看板优化模式：跳过旧散点（跟新的彩色小坐标重复）
+    // ✅ 县区级看板：也跳过散点（hideBars=true 时改用 createSchoolMarkers）
+    if (!this.provinceMapMode && !this.cityMapMode && !this.hideBars) this.createScatter()  // ✅ 散点
+    // ✅ 省级/市级看板优化模式 或 hideTips=true：跳过图钉监测站 + 轮播黑色 tip
+    if (!this.hideTips && !this.provinceMapMode && !this.cityMapMode && !this.hideBars) this.createInfoPoint() // ✅ 监测站（县区级 hideBars=true 时跳过）
+    this.createFlyLine()                       // ✅ 飞线
+    this.createFocus()                         // ✅ 中心焦点环
+    this.createParticles()                     // ✅ 粒子动画
+    this.createStorke()                        // ✅ 3D 块体顶部流光描边
+    // ✅ 县区级看板 hideBars=true 时跳过区县健康标记（避免与学校标记点重复）
+    //    市级看板 skipBarMarkers=true 时仍要保留健康标记
     // ✅ 省级看板 hideHealthMarkers=true 时跳过区县健康标记（地图更干净）
     if ((!this.hideBars || this.skipBarMarkers) && !this.hideHealthMarkers) {
       this.createDistrictHealthMarkers()
@@ -311,7 +362,9 @@ export class World extends Mini3d {
       if (mapTop) mapTop.setParent(focusMapGroup)
       if (mapLine) mapLine.setParent(focusMapGroup)
       focusMapGroup.position.set(0, 0, -0.01)
-      focusMapGroup.scale.set(1, 1, 1) // ✅ 直接可见，不用等 z-scale 动画
+      // ✅ 初始 z 缩放 0.001(扁平),由 setupAnimationTimeline 在 "focusMap" 标签处弹到 1
+      //    对齐全国地图 map.js 的入场效果
+      focusMapGroup.scale.set(1, 1, 0.001)
       mapGroup.add(focusMapGroup)
 
       // ✅ 区县分割线叠加层（市级看板专用）
@@ -324,6 +377,9 @@ export class World extends Mini3d {
     mapGroup.rotation.x = -Math.PI / 2
     // ✅ 居中：让 mapGroup 中心对齐 (0,0,0) 方便 lookAt(0,0,0) 时地图正好在画面中央
     mapGroup.position.set(0, 0, 0)
+    // ✅ 对齐全国地图 map.js: 初始隐藏,由 setupAnimationTimeline 在 0.8s 时显示
+    //    配合 fog 渐远动画,实现"地图从雾中浮现"的入场效果
+    mapGroup.visible = false
     this.mapGroupRef = mapGroup  // ✅ 保存引用，供 createChinaOutline() 用
     this.scene.add(mapGroup)
     console.log("[World] mapGroup 已添加到 scene, scene.children:", this.scene.children.length)
@@ -347,12 +403,15 @@ export class World extends Mini3d {
     const w = this.sizes?.width || window.innerWidth
     const h = this.sizes?.height || window.innerHeight
 
-    // 区县分割线材质：与 mapLine 颜色一致
+    // ✅ 市级看板: 县区分割线对齐省级"白描边"风格
+    //    之前是 0x30dcff(青蓝)叠在白线下面,用户要求参考图片(省级看板)的白线
+    //    改为 0xffffff 白,这样白线 + 白底合并成稍粗的白色描边,视觉与省级一致
+    //    青蓝流光(0x2bc4dc)只留在 createStorke() 的最外围轮廓
     const divisionMaterial = new LineMaterial({
-      color: 0x30dcff,
+      color: 0xffffff,
       linewidth: 1.5,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.75,
       fog: false,
       resolution: new Vector2(w, h),
       depthTest: false,
@@ -543,6 +602,13 @@ export class World extends Mini3d {
       hideTopFace: this.hideTopFace,
     })
 
+    // ✅ 关键修复：transfromMapGeoJSON 把 Polygon 类型 feature 的
+    //   coordinates [outerRing] 转成 [[outerRing]]，否则 ExtrudeMap 会把外环当
+    //   ring 数组处理（length<3）静默失败，导致该省份 3D 块体不显示
+    if (mapJsonData?.features) {
+      mapJsonData = transfromMapGeoJSON(mapJsonData)
+    }
+
     // ✅ 与省级地图完全一致的渲染方式：不做任何合并
     //    省级：每个城市独立3D挤出，视觉上拼成整个省
     //    市级：每个区县独立3D挤出，视觉上拼成整个市（城市真实GeoJSON是MultiPolygon，每个区县一个polygon）
@@ -554,9 +620,10 @@ export class World extends Mini3d {
     this.focusMapTopMaterial = topMaterial
     this.focusMapSideMaterial = sideMaterial
 
-    // 初始 opacity=1 确保可见性
-    topMaterial.opacity = 1
-    sideMaterial.opacity = 1
+    // ✅ 初始 opacity=0(对齐全国地图 map.js 的入场动画)
+    //    由 setupAnimationTimeline 在 "focusMapOpacity" 标签处淡入到 1
+    topMaterial.opacity = 0
+    sideMaterial.opacity = 0
 
     console.log("[World] 创建 ExtrudeMap...")
     let map = new ExtrudeMap(this, {
@@ -646,61 +713,32 @@ export class World extends Mini3d {
       })
     }
 
-    // ✅ 使用 LineMaterial + Line2 实现真实线宽（WebGL 中 LineBasicMaterial.linewidth 无效）
-    // 默认:描边再暗一点,不要亮眼 — 暗蓝灰色 + 较低 opacity
-    // 亮色模式(brightTopLine=true):亮青色 + 较粗 + dashed 流光动态加载
-    const lineColor = this.brightTopLine ? 0x30dcff : 0x6090b0
-    const lineWidth = this.brightTopLine ? 2.2 : 1.2
-    this.mapLineMaterial = new LineMaterial({
-      color: lineColor,
+    // ✅ 对齐全国地图 map.js: 3D 块体表层描边用 LineBasicMaterial 白色(简单线)
+    //    真正的"动态流光"效果由 createStorke() 的 pathLine3 纹理负责(青蓝色 0x2bc4dc 沿边线扫过)
+    //    不再叠加 dashed + 亮青色那条线(视觉重复)
+    this.mapLineMaterial = new LineBasicMaterial({
+      color: 0xffffff,
       opacity: 0,
       transparent: true,
       fog: false,
-      linewidth: lineWidth,
-      depthTest: false,
-      depthWrite: false,
-      worldUnits: false,
-      resolution: new Vector2(this.sizes.width, this.sizes.height),
-      // ✅ 亮色模式:开 dashed 流光 — 配合 ticker 改 dashOffset 做"动态加载"效果
-      //    dashSize 2.5 / gapSize 0.6 让虚线段更长更连贯,看起来像"数据流光"沿边线扫过
-      dashed: this.brightTopLine,
-      dashSize: 2.5,
-      gapSize: 0.6,
     })
     let mapLine = new Line(this, {
       geoProjectionCenter: this.geoProjectionCenter,
       geoProjectionScale: this.geoProjectionScale,
       data: mapJsonData,
       material: this.mapLineMaterial,
-      type: "Line2",
       renderOrder: 3,
     })
-    mapLine.lineGroup.position.z += this.depth + 0.35
+    mapLine.lineGroup.position.z += this.depth + 0.23
 
-    // ✅ 亮色模式:ticker 驱动 dashOffset 流光扫过 + opacity 微脉动
-    //    流光扫过 + 亮度脉动 = 更明显的"动态加载"效果
-    //    延迟到 mapPlayComplete 之后启动,避免与 GSAP 渐显动画冲突
-    if (this.brightTopLine) {
-      this._brightLineTicker && this.time.off("tick", this._brightLineTicker)
-      this._brightLineTicker = () => {
-        if (!this.mapLineMaterial) return
-        if (this.mapLineMaterial.uniforms?.dashOffset) {
-          this.mapLineMaterial.uniforms.dashOffset.value -= 0.02
-        }
-        // opacity 在 0.75-1.0 之间脉动(频率 1.8Hz)
-        const t = this.time.elapsedTime || 0
-        this.mapLineMaterial.opacity = 0.88 + 0.12 * Math.sin(t * 1.8 * Math.PI)
-      }
-      // ✅ 一次性:动画播完后开启 ticker
-      if (this._brightLineTickerBound) {
-        emitter.$off("mapPlayComplete", this._brightLineTickerBound)
-      }
-      this._brightLineTickerBound = () => {
-        // 重新固定到 1.0 起始,再由 ticker 接管脉动
-        if (this.mapLineMaterial) this.mapLineMaterial.opacity = 1.0
-        this.time.on("tick", this._brightLineTicker)
-      }
-      emitter.$on("mapPlayComplete", this._brightLineTickerBound)
+    // ✅ 清理 brightTopLine 残留 ticker(已不再使用 LineMaterial 虚线,避免无效的 dashOffset 操作)
+    if (this._brightLineTicker) {
+      this.time.off("tick", this._brightLineTicker)
+      this._brightLineTicker = null
+    }
+    if (this._brightLineTickerBound) {
+      emitter.$off("mapPlayComplete", this._brightLineTickerBound)
+      this._brightLineTickerBound = null
     }
 
     return { map, mapTop, mapLine }
@@ -827,15 +865,18 @@ export class World extends Mini3d {
 
   createBar() {
     let self = this
-    // ✅ 取所有城市数据（之前限制 7 个会让排序靠后的市看不到光柱）
-    let data = sortByValue([...this.provinceData])
+    // ✅ 完全照搬 5173：top 7 by value,与 createFlyLine(.filter index<7) 保持一致
+    //    省会作为"光柱中心"自然落在 top 7 内(通常是省内最大城市),与飞线目标一致
+    //    参考 E:\ThreeProject\src\views\gdMap\map.js:621
+    let data = sortByValue([...this.provinceData]).filter((item, index) => index < 7)
     if (data.length === 0) return
 
     const barGroup = new Group()
     this.barGroup = barGroup
-    // ✅ 缩放因子:柱体更细/更矮,让 10+ 个城市的光柱不挤在一起
-    const factor = 0.55
-    const height = 3.2 * factor
+    // ✅ 与 5173 完全一致:factor=0.7, height=4.0*factor=2.8
+    //    之前用 0.55 是因为没有 top 7 过滤(柱子会挤),现在过滤了直接对齐 5173
+    const factor = 0.7
+    const height = 4.0 * factor
     const max = data[0].value
     this.allBar = []
     this.allBarMaterial = []
@@ -863,13 +904,14 @@ export class World extends Mini3d {
       mesh.renderOrder = 5
       let areaBar = mesh
 
-      // 使用 centroid 或 center
-      const coord = item.centroid || item.center
+      // ✅ 按实际地理位置定位：centroid(质心) > center(中心) > [lng, lat]
+      //    与 createScatter / createInfoPoint / createFlyLine 保持同一 source
+      const coord = this._pickCoord(item)
       if (!coord) return
       let [x, y] = this.geoProjection(coord)
       areaBar.position.set(x, -y, this.depth + 0.45)
       areaBar.scale.set(1, 1, 0)
-      areaBar.userData = { ...item }
+      areaBar.userData = { ...item, rankIndex: index + 1, rankTotal: data.length }
 
       let guangQuan = this.createQuan(new Vector3(x, this.depth + 0.44, y), index)
       let hg = this.createHUIGUANG(geoHeight, index > 3 ? 0xfffef4 : 0x77fbf5)
@@ -877,10 +919,18 @@ export class World extends Mini3d {
       barGroup.add(areaBar)
       barGroup.rotation.x = -Math.PI / 2
 
-      // ✅ 省/市级不再创建光柱上方的小方块标签(统一由 createRegionLabels 处理)
-      //    仅在县区级(provinceData 是学校数据)时才创建标签
+      // ✅ 光柱顶部"数字 + 排名"标签（与样图一致）
+      //    省/市级：所有光柱都加
+      //    县区级（hideBars=true）：学校名标签仍由 createSchoolMarkers 控制,这里不重复加
+      //    省级看板优化模式（provinceMapMode=true）：去掉顶部"数值+市名+排名"标签
+      //    改成统一的彩色小坐标 + hover 黑色 tip（由 createDistrictHealthMarkers 提供）
       let barLabel = null
-      if (this.hideBars) {
+      if (this.provinceMapMode || this.cityMapMode) {
+        // ✅ 省级/市级看板：不创建顶部胶囊标签
+        barLabel = null
+      } else if (!this.hideBars) {
+        barLabel = labelBar(item, index, data.length, new Vector3(x, -y, this.depth + 1.4 + geoHeight))
+      } else {
         barLabel = labelStyle04(item, index, new Vector3(x, -y, this.depth + 1.1 + geoHeight))
       }
       this.allBar.push(areaBar)
@@ -910,6 +960,28 @@ export class World extends Mini3d {
       label.setParent(self.labelGroup)
       return label
     }
+
+    /**
+     * 光柱顶部"数字 + 排名"标签
+     *  - value（人数/数量）：白底深字，13-14px 加粗
+     *  - 排名 (省 N)：深底浅字，10-12px
+     *  - 用一个胶囊形外壳包裹，浅色描边，背景半透明
+     */
+    function labelBar(data, index, total, position) {
+      const valueText = (data.value ?? 0).toLocaleString()
+      const shortName = data.shortName || (data.name && data.name.length > 2 ? data.name.slice(0, 2) : data.name) || ""
+      const label = self.label3d.create("", "bar-value-label", false)
+      label.init(
+        `<div class="bar-value-wrap">
+          <span class="bar-value-text">${valueText}</span>
+          <span class="bar-value-rank"><span class="rank-name">${shortName}</span><span class="rank-num">${index + 1}</span></span>
+        </div>`,
+        position
+      )
+      self.label3d.setLabelStyle(label, 0.012, "x")
+      label.setParent(self.labelGroup)
+      return label
+    }
   }
 
   /**
@@ -919,19 +991,16 @@ export class World extends Mini3d {
    *    复用 allBar/allBarMaterial/allGuangquan/allProvinceLabel 动画数组,
    *    与 setupAnimationTimeline 中的 bar 动画段兼容
    */
-  createSchoolMarkers() {
-    let self = this
-    let data = [...this.provinceData]
-    if (data.length === 0) return
+  /**
+   * ✅ 预计算学校的展示位置（createFlyLine 和 createSchoolMarkers 共用）
+   *    以 district 视觉中心（polylabel）为原点，做紧凑网格布局
+   *    返回 [{ item, x, y }, ...] 数组
+   */
+  _computeSchoolPositions() {
+    const data = [...this.provinceData]
+    if (data.length === 0) return []
 
-    // ✅ 去掉 school name 中的"区/县/市"前缀,避免与地图主标题重复
-    //    "寒亭区第一中学" → "第一中学", "寒亭区学校A" → "学校A"
-    //    原 regex `[^一-龥]{0,3}(区|县|市)` 错误地排除了汉字前缀
-    //    改成 0-5 个汉字 + 区/县/市
-    const stripPrefix = (name) =>
-      String(name || "").replace(/^[\u4e00-\u9fa5]{0,5}(区|县|市)/, "").trim() || String(name || "")
-
-    // ✅ 计算当前 mapGeoJson 投影后的 bbox,用来把 sprite 限制在地图区域内
+    // ✅ 计算当前 mapGeoJson 投影后的 bbox
     let projBbox = null
     if (this.mapGeoJson?.features?.length) {
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
@@ -954,113 +1023,121 @@ export class World extends Mini3d {
       })
       if (isFinite(minX)) projBbox = { minX, maxX, minY, maxY }
     }
-    // ✅ 用 bbox 内缩 15% 作为 sprite 限制范围,避免光标贴边/溢出
-    //    真实学校数据 lng/lat 可能稍偏出 district polygon(地址精度问题),
-    //    占位数据也可能因 radius 过大溢出,统一 clamp 到地图核心区
-    const clampToBbox = (x, y) => {
-      if (!projBbox) return [x, y]
-      const padX = (projBbox.maxX - projBbox.minX) * 0.15
-      const padY = (projBbox.maxY - projBbox.minY) * 0.15
-      return [
-        Math.max(projBbox.minX + padX, Math.min(projBbox.maxX - padX, x)),
-        Math.max(projBbox.minY + padY, Math.min(projBbox.maxY - padY, y)),
-      ]
+
+    // 1) 计算"分布原点"：district 视觉中心（polylabel 算出来的最胖位置）
+    let centerX, centerY
+    if (this.mapGeoJson?.features?.length) {
+      const firstFeat = this.mapGeoJson.features[0]
+      const name = firstFeat?.properties?.name
+      const vc = name ? this._visualCenters?.[name] : null
+      if (Array.isArray(vc) && vc.length === 2) {
+        ;[centerX, centerY] = this.geoProjection(vc)
+      }
     }
+    // fallback: 用 bbox 中心
+    if (centerX === undefined && projBbox) {
+      centerX = (projBbox.minX + projBbox.maxX) / 2
+      centerY = (projBbox.minY + projBbox.maxY) / 2
+    }
+    if (centerX === undefined) return []
+
+    // 2) ✅ 用六边形分布把学校绕中心一圈,中心不放学校
+    //    避免与中心焦点环(Focus)重叠,让飞线起讫点清晰可见
+    //    半径 = bbox 短边的 25%(确保所有学校在 polygon 内)
+    const total = data.length
+    const radius = projBbox
+      ? Math.min(projBbox.maxX - projBbox.minX, projBbox.maxY - projBbox.minY) * 0.25
+      : 1
+
+    const positions = []
+    if (total === 1) {
+      // 单个学校:放在中心
+      positions.push({ item: data[0], x: centerX, y: centerY })
+    } else {
+      // 多个学校:六边形均匀分布
+      // 第一个学校放在正上方 (-PI/2)
+      for (let i = 0; i < total; i++) {
+        const angle = (i / total) * Math.PI * 2 - Math.PI / 2
+        // 稳定的小扰动(±5% 半径),避免完全对称显得死板
+        const seed = ((i + 1) * 73 + (data[i].name?.length || 0) * 17) % 100
+        const jitter = (seed - 50) / 50 * radius * 0.05
+        const r = radius + jitter
+        const x = centerX + Math.cos(angle) * r
+        const y = centerY + Math.sin(angle) * r
+        positions.push({ item: data[i], x, y })
+      }
+    }
+    return positions
+  }
+
+  createSchoolMarkers() {
+    let self = this
+    const data = [...this.provinceData]
+    if (data.length === 0) return
+
+    // ✅ 去掉 school name 中的"区/县/市"前缀,避免与地图主标题重复
+    const stripPrefix = (name) =>
+      String(name || "").replace(/^[\u4e00-\u9fa5]{0,5}(区|县|市)/, "").trim() || String(name || "")
+
+    // ✅ 用预计算的 school 位置（与飞线落点一致）
+    const positions = this._schoolPositions && this._schoolPositions.length === data.length
+      ? this._schoolPositions
+      : this._computeSchoolPositions()
 
     const markerGroup = new Group()
     this.barGroup = markerGroup
 
-    // ✅ 使用 point 纹理创建 Sprite 标记
-    const texture = this.assets?.instance?.getResource("point")
-
     this.allBar = []
-    this.allBarMaterial = []
     this.allGuangquan = []
     this.allProvinceLabel = []
-    this._schoolLabels = [] // 用于 hover 显示
 
-    data.map((item, index) => {
-      const coord = item.centroid || item.center
-      if (!coord) return
-      let [x, y] = this.geoProjection(coord)
-      // ✅ 限制 sprite 坐标在地图 polygon 的 bbox 内,避免溢出
-      ;[x, y] = clampToBbox(x, y)
+    positions.forEach(({ item, x, y }, index) => {
 
-      // ✅ 学校标记点（Sprite）— 青色发光圆点,缩小尺寸避免遮挡
-      const color = index > 3 ? 0xfffef4 : 0x77fbf5
-      const material = new SpriteMaterial({
-        map: texture || null,
-        color: color,
-        fog: false,
+      // ✅ 参照图2:发光脉冲圆环（去掉彩色小圆点 sprite）
+      // ✅ Y 高度和飞线落点完全一致 (depth+0.44),确保飞线与圆环中心对齐
+      const guangQuan = this.createQuan(new Vector3(x, this.depth + 0.44, y), index)
+
+      // ✅ 点击热区：透明平面（作为交互靶点，叠加在脉冲环上）
+      const hitGeo = new PlaneGeometry(0.8, 0.8)
+      const hitMat = new MeshBasicMaterial({
+        color: 0xffffff,
         transparent: true,
         opacity: 0,
-        depthTest: false,
         depthWrite: false,
-        blending: AdditiveBlending,
+        side: DoubleSide,
       })
-      const sprite = new Sprite(material)
-      sprite.renderOrder = 5
-      sprite.scale.set(0, 0, 0) // ✅ 初始 scale 0,动画后放大
-      // ✅ 与 createBar 相同的坐标系：markerGroup rotation -PI/2 on X
-      //    local (x, -y, depth+0.4) → world (x, depth+0.4, y) 在地图上方
-      sprite.position.set(x, -y, this.depth + 0.4)
-      sprite.userData = { ...item, targetScale: 0.45 } // ✅ 缩小 (0.6 → 0.45)
-
-      markerGroup.add(sprite)
-
-      // 脉冲光环（与光柱相同的世界坐标）
-      let guangQuan = this.createQuan(new Vector3(x, this.depth + 0.39, y), index)
-
-      // 学校名标签 — 默认隐藏,hover 才显示
-      const displayName = stripPrefix(item.name)
-      let label = self.label3d.create("", "provinces-label school-label", false)
-      label.init(
-        `<div class="provinces-label">
-      <div class="provinces-label-wrap">
-        <span class="school-name">${displayName}</span>
-      </div>
-    </div>`,
-        new Vector3(x, -y, self.depth + 0.9)
-      )
-      self.label3d.setLabelStyle(label, 0.012, "x")
-      label.setParent(self.labelGroup)
-      // ✅ 默认隐藏 — 改内层 .provinces-label-wrap 的 opacity(外层无效)
-      //    CSS 默认 wrap opacity: 0,这里显式设一下避免 GSAP fromTo 漏改
-      if (label.element) {
-        const wrap = label.element.querySelector(".provinces-label-wrap")
-        if (wrap) wrap.style.opacity = "0"
-      }
-
-      // ✅ 鼠标交互 — hover 改 wrap opacity 显示学校名 + 标记点放大
-      this.interactionManager.add(sprite)
-      sprite.addEventListener("mouseover", () => {
-        if (label.element) {
-          const wrap = label.element.querySelector(".provinces-label-wrap")
-          if (wrap) wrap.style.opacity = "1"
-        }
-        sprite.material.color.setHex(0xffffff) // 高亮白色
+      const hitMesh = new Mesh(hitGeo, hitMat)
+      hitMesh.rotation.x = -Math.PI / 2
+      // ✅ 直接加到 scene（世界坐标），不受 markerGroup rotation 影响
+      hitMesh.position.set(x, this.depth + 0.44, y)
+      hitMesh.userData = item
+      this.scene.add(hitMesh)
+      this.interactionManager.add(hitMesh)
+      hitMesh.addEventListener("mousedown", () => {
+        emitter.$emit("map-city-click", item)
+      })
+      hitMesh.addEventListener("mouseover", () => {
         document.body.style.cursor = "pointer"
       })
-      sprite.addEventListener("mouseout", () => {
-        if (label.element) {
-          const wrap = label.element.querySelector(".provinces-label-wrap")
-          if (wrap) wrap.style.opacity = "0"
-        }
-        sprite.material.color.setHex(color)
+      hitMesh.addEventListener("mouseout", () => {
         document.body.style.cursor = "default"
       })
-      sprite.addEventListener("mousedown", (ev) => {
-        emitter.$emit("map-city-click", sprite.userData)
-      })
 
-      this.allBar.push(sprite)
-      this.allBarMaterial.push(material)
+      // ✅ 参照图2:学校名白色文字标签（无背景框、无彩色边框，始终显示）
+      const displayName = stripPrefix(item.name)
+      const label = self.label3d.create("", "school-map-label", false)
+      label.init(
+        `<span class="school-map-name">${displayName}</span>`,
+        new Vector3(x, -y, self.depth + 1.0)
+      )
+      self.label3d.setLabelStyle(label, 0.014, "x")
+      label.setParent(self.labelGroup)
+
+      this.allBar.push(guangQuan)
       this.allGuangquan.push(guangQuan)
       this.allProvinceLabel.push(label)
-      this._schoolLabels.push(label)
     })
 
-    // ✅ 与 createBar 相同：markerGroup 旋转 -PI/2,使标记点落在地图表面上方
     markerGroup.rotation.x = -Math.PI / 2
     this.scene.add(markerGroup)
   }
@@ -1073,12 +1150,14 @@ export class World extends Mini3d {
   createDistrictHealthMarkers() {
     if (!this.provinceData || this.provinceData.length === 0) return
 
-    // 健康等级颜色映射（与左下角图表一致）
+    // ✅ 颜色与全国地图 provinceHealthData.js 的 LEVEL_COLORS 完全对齐
+    //    0=正常(青绿) 1=低度(黄) 2=中度(橙) 3=高度(红)
+    //    对应左下角"视力人群分档图表"图例色
     const healthLevelColors = [
-      0x5fe0a0, // 绿色 - 正常/低度
-      0xf5c842, // 黄色 - 轻度/中度
-      0xf0883e, // 橙色 - 中度/超重
-      0xe85d5d, // 红色 - 重度/肥胖
+      0x2BD49B, // 0 正常 - 青绿
+      0xFFD86F, // 1 低度 - 黄
+      0xFF9F4D, // 2 中度 - 橙
+      0xFF5E5E, // 3 高度 - 红
     ]
 
     // 使用当前 tab 或默认 vision
@@ -1094,15 +1173,31 @@ export class World extends Mini3d {
       return Math.abs(h) % 4 // 0-3 等级
     }
 
+    // ✅ 计算 top 7 名单(同 createBar / createFlyLine 一致)
+    //    top 7 的市有光柱,散点需要 y 方向 +0.5 偏移出光柱范围,避免重叠
+    const top7Names = new Set(
+      sortByValue([...this.provinceData])
+        .filter((item, index) => index < 7)
+        .map((item) => item.name)
+    )
+
     const markerGroup = new Group()
     markerGroup.name = "districtHealthMarkers"
+    // ✅ 初始隐藏,等 setupAnimationTimeline 中 focusMap 的 z-scale 动画完成后再显示
+    //    跟全国地图散点出场一致:地图"立起来"后才出散点
+    markerGroup.visible = false
+    // ✅ 同全国地图 createProvinceScatter:group 旋转 -PI/2 around X
+    //    这样 dot 位置 (x, -y, depth+0.55) 和 label 位置 (x, -y, depth+1.5) 经旋转后
+    //    世界坐标 = (x, depth+offset, y),label 浮在 dot 正上方(world Y 方向)
+    markerGroup.rotation.x = -Math.PI / 2
     this.healthMarkerGroup = markerGroup
 
     // 使用 point 纹理创建 Sprite 标记
     const pointTexture = this.assets?.instance?.getResource("point")
 
     this.provinceData.forEach((item, index) => {
-      const coord = item.centroid || item.center
+      // ✅ 与 createBar / createScatter 共用 _pickCoord
+      const coord = this._pickCoord(item)
       if (!coord) return
 
       let [x, y] = this.geoProjection(coord)
@@ -1111,22 +1206,12 @@ export class World extends Mini3d {
       const level = getHealthLevel(item.name, currentTab)
       const colorHex = healthLevelColors[level]
 
-      // 创建外层光圈（使用 Sprite + point 纹理，脉冲效果）
-      const ringMaterial = new SpriteMaterial({
-        map: pointTexture || null,
-        color: colorHex,
-        transparent: true,
-        opacity: 0.5,
-        depthTest: false,
-        depthWrite: false,
-        blending: AdditiveBlending,
-      })
-      const ring = new Sprite(ringMaterial)
-      ring.scale.set(0.4, 0.4, 0.4)
-      ring.position.set(x, -y, this.depth + 0.5)
-      ring.renderOrder = 15
-
-      // 创建中心实心标记（更小的 Sprite）
+      // ✅ 省级看板：只保留中心"彩色小坐标"(同全国地图 createProvinceScatter 风格)
+      //    移除外层动态脉冲小圆环 — 用户要求"动态小圆环仅发射飞线落地的市显示"
+      //    飞线落地的市(top 7)的光柱+圆环由 createBar 里的 createQuan 提供
+      // ✅ top 7 的市：y 方向 +0.5 偏移出光柱范围,避免光柱与小坐标重叠
+      //    偏移量小于省半径,仍落在省多边形内
+      const yOffset = top7Names.has(item.name) ? 0.5 : 0
       const dotMaterial = new SpriteMaterial({
         map: pointTexture || null,
         color: colorHex,
@@ -1136,48 +1221,26 @@ export class World extends Mini3d {
         depthWrite: false,
       })
       const dot = new Sprite(dotMaterial)
-      dot.scale.set(0.15, 0.15, 0.15)
-      dot.position.set(x, -y, this.depth + 0.55)
+      // ✅ scale 0.3 与全国地图 createProvinceScatter 的 0.45 接近,略小适配省级更紧凑的布局
+      dot.scale.set(0.3, 0.3, 0.3)
+      dot.position.set(x, -y + yOffset, this.depth + 0.55)
       dot.renderOrder = 16
 
-      // ✅ 健康标记 hover 时显示黑色 tip（与全国大屏散点 tip 风格统一）
+      // ✅ hover 黑色 tip — 用 label3d(同全国地图 createProvinceScatter 一致)
+      //    info-point CSS 已在 provinceMap.vue 定义(4 角折线 + #17e5c3 小杠 + 3 行 content)
+      let label = null
       if (this.healthMarkerTip) {
-        this._bindHealthMarkerTip(dot, ring, item, level)
+        label = this._bindDistrictMarkerTip(dot, item, level)
       }
 
-      // 添加脉冲动画数据
-      ring.userData = {
-        baseScale: 0.4,
-        phase: Math.random() * Math.PI * 2,
-        speed: 1.5 + Math.random() * 0.5,
-        material: ringMaterial,
-      }
-
-      markerGroup.add(ring)
       markerGroup.add(dot)
 
-      // 保存引用用于动画和更新
+      // 保存引用用于 tab 切换更新颜色
       if (!this.healthMarkers) this.healthMarkers = []
-      this.healthMarkers.push({ ring, dot, level, colorHex, item })
+      this.healthMarkers.push({ dot, label, level, colorHex, item })
     })
 
     this.scene.add(markerGroup)
-
-    // 添加脉冲动画
-    if (!this._healthMarkerAnimated) {
-      this._healthMarkerAnimated = true
-      this.time.on("tick", (delta) => {
-        if (!this.healthMarkers) return
-        this.healthMarkers.forEach(({ ring }) => {
-          if (!ring.userData?.baseScale) return
-          const t = this.time.elapsedTime || 0
-          const { baseScale, phase, speed } = ring.userData
-          const pulse = baseScale * (1 + 0.3 * Math.sin(t * speed + phase))
-          ring.scale.set(pulse, pulse, pulse)
-          ring.material.opacity = 0.3 + 0.4 * (0.5 + 0.5 * Math.sin(t * speed + phase))
-        })
-      })
-    }
   }
 
   /**
@@ -1187,11 +1250,12 @@ export class World extends Mini3d {
     this.currentHealthTab = tab
     if (!this.healthMarkers) return
 
+    // ✅ 颜色与 createDistrictHealthMarkers 完全一致(对齐全国地图)
     const healthLevelColors = [
-      0x5fe0a0, // 绿色 - 正常/低度
-      0xf5c842, // 黄色 - 轻度/中度
-      0xf0883e, // 橙色 - 中度/超重
-      0xe85d5d, // 红色 - 重度/肥胖
+      0x2BD49B, // 0 正常 - 青绿
+      0xFFD86F, // 1 低度 - 黄
+      0xFF9F4D, // 2 中度 - 橙
+      0xFF5E5E, // 3 高度 - 红
     ]
 
     const getHealthLevel = (name, tab) => {
@@ -1203,12 +1267,130 @@ export class World extends Mini3d {
       return Math.abs(h) % 4
     }
 
-    this.healthMarkers.forEach(({ ring, dot, item }) => {
+    this.healthMarkers.forEach(({ dot, label, item }) => {
       const level = getHealthLevel(item.name, tab)
       const color = healthLevelColors[level]
-      ring.material.color.setHex(color)
       dot.material.color.setHex(color)
+      // 同步刷新 label tip 的颜色(等级颜色一变,卡片里的指标值/等级高亮色跟着变)
+      if (label?.element) {
+        label.element.innerHTML = this._buildDistrictMarkerTipHTML(item, level)
+      }
     })
+  }
+
+  /**
+   * ✅ tab 字段映射：跟全国地图 map.js 的 tabFieldMap 对齐
+   *    用于在 hover tip 里显示"近视率/龋齿率/..."这样的指标名
+   */
+  _getDistrictTipFieldMeta(tab) {
+    const map = {
+      vision: { metric: "近视率", unit: "%" },
+      oral:   { metric: "龋齿率", unit: "%" },
+      mental: { metric: "心理问题率", unit: "%" },
+      weight: { metric: "超重肥胖率", unit: "%" },
+      spine:  { metric: "脊柱弯曲异常率", unit: "%" },
+    }
+    return map[tab] || map.vision
+  }
+
+  /**
+   * ✅ 省级看板散点 tip HTML（与全国地图 _buildProvinceScatterTipHTML 完全一致）
+   *    - info-point-wrap / info-point-wrap-inner 提供 4 角折线
+   *    - info-point-line 提供右上 3 条小杠
+   *    - info-point-content 三行 content-item：名称 / 指标 / 等级
+   *    CSS 由 provinceMap.vue 的 .info-point 提供(170×106 黑底卡 + #17e5c3 小杠)
+   */
+  _buildDistrictMarkerTipHTML(item, level) {
+    const liveTab = this.currentHealthTab || "vision"
+    const meta = this._getDistrictTipFieldMeta(liveTab)
+    const levelNames = ["正常", "低度", "中度", "高度"]
+    const levelName = levelNames[level] || "—"
+    // ✅ 颜色与全国地图 LEVEL_COLORS 对齐(同 createDistrictHealthMarkers)
+    const healthLevelColors = ["#2BD49B", "#FFD86F", "#FF9F4D", "#FF5E5E"]
+    const color = healthLevelColors[level] || "#2BD49B"
+    // 稳定随机指标值（同 tab 同城市不变）
+    let h = 0
+    const seed = liveTab + "_" + item.name
+    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0
+    const metricValue = (35 + Math.abs(h) % 35).toFixed(1)
+    return `
+      <div class="info-point-wrap">
+        <div class="info-point-wrap-inner">
+          <div class="info-point-line">
+            <div class="line"></div>
+            <div class="line"></div>
+            <div class="line"></div>
+          </div>
+          <div class="info-point-content">
+            <div class="content-item">
+              <span class="label">名称</span>
+              <span class="value">${item.name || "—"}</span>
+            </div>
+            <div class="content-item">
+              <span class="label">${meta.metric}</span>
+              <span class="value" style="color:${color};text-shadow:0 0 6px ${color}80">${metricValue}${meta.unit}</span>
+            </div>
+            <div class="content-item">
+              <span class="label">等级</span>
+              <span class="value" style="color:${color}">${levelName}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `
+  }
+
+  /**
+   * ✅ 省级看板散点 hover 绑定（用 label3d，同全国地图 createProvinceScatter 风格）
+   *    - CSS3DSprite 始终面向相机,跟随缩放/旋转
+   *    - 位置: sprite 正上方 depth+1.5,浮在地图上方
+   *    - 内容: info-point 4 角折线 + 3 条小杠 + 3 行 content-item
+   *    - 触发: hover 立即显示,mouseout 隐藏
+   *    返回 label 引用,供 updateDistrictHealthMarkers 在 tab 切换时刷新内容
+   */
+  _bindDistrictMarkerTip(dot, item, level) {
+    if (!this.interactionManager || !this.label3d) return null
+    // label3d 挂在 dot 所在 group 的父 group(避免被 group 旋转 -PI/2 影响)
+    const group = this.healthMarkerGroup
+    const label = this.label3d.create("", "info-point province-scatter-tip", true)
+    const worldPos = new Vector3(dot.position.x, dot.position.y, this.depth + 1.5)
+    label.init(this._buildDistrictMarkerTipHTML(item, level), worldPos)
+    // ✅ 跟全国地图完全一致: scale=0.015, axis="x"
+    this.label3d.setLabelStyle(label, 0.015, "x")
+    label.setParent(group)
+    label.hide() // 默认隐藏,等 hover 显示
+
+    dot.userData = { ...(dot.userData || {}), isHealthMarker: true }
+    try {
+      this.interactionManager.add(dot)
+      dot.addEventListener("mouseover", (ev) => {
+        document.body.style.cursor = "pointer"
+        // 切 tab 后,内容会变;hover 时再刷一次保证最新
+        if (label.element) {
+          label.element.innerHTML = this._buildDistrictMarkerTipHTML(
+            item,
+            this._getCurrentLevel(item.name)
+          )
+        }
+        label.show()
+      })
+      dot.addEventListener("mouseout", () => {
+        document.body.style.cursor = "default"
+        label.hide()
+      })
+    } catch (e) { /* 容错 */ }
+    return label
+  }
+
+  /**
+   * 工具：取当前 tab 下某城市对应的稳定等级(0-3)
+   */
+  _getCurrentLevel(name) {
+    const tab = this.currentHealthTab || "vision"
+    let h = 0
+    const seed = tab + "_" + name
+    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0
+    return Math.abs(h) % 4
   }
 
   createEvent() {
@@ -1727,10 +1909,19 @@ export class World extends Mini3d {
 
     function labelStyle02(province, label3d, labelGroup) {
       let label = label3d.create("", "map-label", false)
-      const [x, y] = self.geoProjection(province.center)
+      // ✅ 对齐全国地图 map.js 的 labelStyle02:
+      //    用 geoProjectionCenter 算相对坐标,再加 TITLE_Y_OFFSET 把标题推到地图上方
+      const [projX, projY] = self.geoProjection(province.center)
+      const [mapCenterX, mapCenterY] = self.geoProjection(self.geoProjectionCenter)
+      const relX = projX - mapCenterX
+      const relY = -(projY - mapCenterY)
+      // ✅ 市级看板：城市地图相对全国/省级来说是个小地图,需要把标题推得更靠上
+      //    之前的 -6.5(给省/全国用)在市级里会把"潍坊市"挤到地图下方
+      // ✅ 市级看板标题也放到地图下方,与省级看板风格一致(参照省级看板图2实现)
+      const TITLE_Y_OFFSET = -6.5
       label.init(
         `<div class="other-label"><span>${province.name}</span><span>${province.enName}</span></div>`,
-        new Vector3(x, -y, 0.4)
+        new Vector3(relX, relY + TITLE_Y_OFFSET, 4.0)
       )
       label3d.setLabelStyle(label, 0.015, "x")
       label.setParent(labelGroup)
@@ -1768,10 +1959,30 @@ export class World extends Mini3d {
 
     this.regionLabels = []
 
+    // ✅ 市级看板特定: 潍坊市的潍城/奎文/坊子三个区面积小、位置挤在一起
+    //    文字标签在屏幕上会重叠(用户反馈),给它们做经纬度微调,拉开距离
+    //    只针对 cityMapMode 下的潍坊市,其他市/省/县区不受影响
+    const weifangManualOffsets = {
+      潍城区: [-0.025, -0.018],  // 向西南偏移
+      奎文区: [0.025, 0.018],    // 向东北偏移
+      坊子区: [0.015, -0.045],   // 向东南偏移
+    }
+
     data.features.forEach((feature) => {
       const name = feature?.properties?.name
-      const center = feature?.properties?.center || feature?.properties?.centroid
+      // ✅ 优先用 polylabel 算的视觉中心(在多边形最胖的位置)
+      //    fallback 到 properties.center / centroid
+      let center = this._visualCenters?.[name]
+      if (!Array.isArray(center) || center.length !== 2) {
+        center = feature?.properties?.center || feature?.properties?.centroid
+      }
       if (!name || !center) return
+
+      // ✅ 潍坊市中心三个区手动偏移
+      if (this.cityMapMode && this.mapNameCN === "潍坊市" && weifangManualOffsets[name]) {
+        const [dx, dy] = weifangManualOffsets[name]
+        center = [center[0] + dx, center[1] + dy]
+      }
 
       const [x, y] = self.geoProjection(center)
 
@@ -1789,6 +2000,11 @@ export class World extends Mini3d {
         new Vector3(x, -y, this.depth + 0.35)
       )
       label3d.setLabelStyle(label, 0.03, "x")
+      // ✅ 初始隐藏,等 setupAnimationTimeline 中"focusMapOpacity+=1"标签(地图材质淡入完成后)再显示
+      //    用户要求:各市名等地图加载出来后再显示
+      //    同时把 element opacity 设 0,避免 GSAP fromTo 起点不对
+      if (label.element) label.element.style.opacity = "0"
+      label.hide()
       label.setParent(labelGroup)
 
       this.regionLabels.push(label)
@@ -1881,9 +2097,18 @@ export class World extends Mini3d {
 
     const data = sortByValue([...this.provinceData]).filter((item, index) => index < 7)
     data.map((city) => {
-      const coord = city.centroid || city.center
-      if (!coord) return
-      let [x, y] = this.geoProjection(coord)
+      // ✅ 县区级看板：用 _schoolPositions 里预计算的学校位置,飞线落点对准学校圆环中心
+      //    省/市级：用 _pickCoord 真实坐标
+      let x, y
+      if (this.hideBars && this._schoolPositions) {
+        const sp = this._schoolPositions.find((p) => p.item.name === city.name)
+        if (sp) { x = sp.x; y = sp.y }
+        else return
+      } else {
+        const coord = this._pickCoord(city)
+        if (!coord) return
+        ;[x, y] = this.geoProjection(coord)
+      }
       let point = new Vector3(x, -y, 0)
       const center = new Vector3()
       center.addVectors(centerPoint, point).multiplyScalar(0.5)
@@ -1937,23 +2162,37 @@ export class World extends Mini3d {
     this.scatterGroup.rotation.x = -Math.PI / 2
     this.scene.add(this.scatterGroup)
     // 散点数据从省份数据中提取lng/lat
-    const scatterData = this.provinceData.filter(d => d.lng && d.lat)
+    // ✅ 按实际地理位置过滤：centroid(质心) > center(中心) > [lng, lat]
+    //    与 createBar 保持同一 source,避免散点/光柱位置不一致
+    const scatterData = this.provinceData.filter(d => this._pickCoord(d) != null)
     if (scatterData.length === 0) return
-    const texture = this.assets?.instance?.getResource("arrow")
-    const material = new SpriteMaterial({
-      map: texture || null,
-      color: 0xfffef4,
-      fog: false,
-      transparent: true,
-      depthTest: false,
-    })
+    // ✅ 用 point 纹理（圆形光斑，更接近样图的"图钉/水滴"形态）
+    const texture = this.assets?.instance?.getResource("point")
+    // ✅ 按"name 哈希"分配稳定颜色（省/市/区数据没有 vision 字段,用 hash 保证刷新不闪）
+    //    配色对应样图：绿(正常) / 黄(低度) / 橙(中度) / 红(高度)
+    const SCATTER_PALETTE = [0x2BD49B, 0xFFD86F, 0xFF9F4D, 0xFF5E5E]
+    const hashName = (name) => {
+      let h = 0
+      for (let i = 0; i < (name || "").length; i++) h = (h * 31 + (name || "").charCodeAt(i)) | 0
+      return Math.abs(h) % 4
+    }
     let max = Math.max(...scatterData.map(d => d.value || 1))
     scatterData.map((data) => {
+      const color = SCATTER_PALETTE[hashName(data.name)]
+      const material = new SpriteMaterial({
+        map: texture || null,
+        color,
+        fog: false,
+        transparent: true,
+        depthTest: false,
+      })
       const sprite = new Sprite(material)
       sprite.renderOrder = 23
-      let scale = 0.1 + ((data.value || 1) / max) * 0.2
+      let scale = 0.18 + ((data.value || 1) / max) * 0.25
+      const coord = this._pickCoord(data)
+      if (!coord) return
+      let [x, y] = this.geoProjection(coord)
       sprite.scale.set(scale, scale, scale)
-      let [x, y] = this.geoProjection([data.lng, data.lat])
       sprite.position.set(x, -y, this.depth + 0.45)
       sprite.userData.position = [x, -y, this.depth + 0.45]
       this.scatterGroup.add(sprite)
@@ -1971,7 +2210,9 @@ export class World extends Mini3d {
     this.infoLabelElement = []
     let label3d = this.label3d
     const texture = this.assets?.instance?.getResource("point")
-    const infoData = this.provinceData.filter(d => d.lng && d.lat)
+    // ✅ 按实际地理位置过滤：centroid(质心) > center(中心) > [lng, lat]
+    //    与 createBar / createScatter 保持同一 source,监测站位置与光柱/散点一致
+    const infoData = this.provinceData.filter(d => this._pickCoord(d) != null)
     if (infoData.length === 0) return
 
     let colors = [0xfffef4, 0x77fbf5]
@@ -1989,7 +2230,9 @@ export class World extends Mini3d {
       sprite.renderOrder = 23
       let scale = 0.7 + ((data.value || 1) / max) * 0.4
       sprite.scale.set(scale, scale, scale)
-      let [x, y] = this.geoProjection([data.lng, data.lat])
+      const coord = this._pickCoord(data)
+      if (!coord) return
+      let [x, y] = this.geoProjection(coord)
       let position = [x, -y, this.depth + 0.7]
       sprite.position.set(...position)
       sprite.userData = {
@@ -2026,7 +2269,9 @@ export class World extends Mini3d {
 
     function infoLabel(data, label3d, labelGroup) {
       let label = label3d.create("", "info-point", true)
-      const [x, y] = self.geoProjection([data.lng, data.lat])
+      // ✅ 用 _pickCoord 与 createBar / createScatter / createInfoPoint sprite 保持同一位置
+      const coord = self._pickCoord(data) || [data.lng, data.lat]
+      const [x, y] = self.geoProjection(coord)
       label.init(
         ` <div class="info-point-wrap">
           <div class="info-point-wrap-inner">
@@ -2078,11 +2323,34 @@ export class World extends Mini3d {
     texture.wrapS = texture.wrapT = RepeatWrapping
     texture.repeat.set(2, 1)
 
+    // ✅ 用户要求: 青蓝流光只描绘最外围轮廓,内部市/县区之间不加
+    //    1) 优先从 chinaGeoJson 找当前省的 feature(省级看板 — 单一 feature = 省外轮廓)
+    //    2) 其次从 parentGeoJson(省级 GeoJSON) 找当前市的 feature(市级看板 — 单一 feature = 市外轮廓)
+    //    3) 兜底用 mapGeoJson(可能是县级 GeoJSON,多 feature — 内部线也会被画,凑合用)
+    let outlineData = null
+    const tryFindFeature = (collection) => {
+      if (!collection?.features?.length || !this.mapNameCN) return null
+      return collection.features.find(
+        (f) => f.properties?.name && f.properties.name === this.mapNameCN
+      )
+    }
+    const provinceFeature = tryFindFeature(this.chinaGeoJson)
+    const cityFeature = provinceFeature ? null : tryFindFeature(this.parentGeoJson)
+    const outerFeature = provinceFeature || cityFeature
+    if (outerFeature) {
+      outlineData = {
+        type: "FeatureCollection",
+        features: [outerFeature],
+      }
+    }
+    // 兜底:用 mapGeoJson(可能是县级 GeoJSON,多 feature)
+    if (!outlineData) outlineData = this.mapGeoJson
+
     let pathLine = new Line(this, {
       geoProjectionCenter: this.geoProjectionCenter,
       geoProjectionScale: this.geoProjectionScale,
       position: new Vector3(0, 0, this.depth + 0.24),
-      data: this.mapGeoJson,
+      data: outlineData,
       material: new MeshBasicMaterial({
         color: 0x2bc4dc,
         map: texture,
@@ -2105,51 +2373,34 @@ export class World extends Mini3d {
   setupAnimationTimeline(tl) {
     const camEnd = this.cameraEndPos || [-0.17427287762525134, 13.678992786206543, 20.688611202093714]
     console.log("[World] setupAnimationTimeline 开始, cameraEnd:", camEnd)
-    tl.addLabel("focusMap", 1.5)
-    tl.addLabel("focusMapOpacity", 2)
-    tl.addLabel("bar", 3)
+    // ✅ 对齐全国地图 map.js: 补 "grid" 标签(0s 起点)
+    tl.addLabel("grid", 0)
+    tl.addLabel("focusMap", 0)         // ✅ 跳过 1.5s 延迟,直接 0s 启动(全国→省级跳转时不再"等")
+    tl.addLabel("focusMapOpacity", 0.4) // ✅ 材质淡入 0.4s 开始,衔接更紧
+    tl.addLabel("bar", 1.2)            // ✅ 光柱 1.2s 开始(原来是 3s)
 
-    tl.to(this.camera.instance.position, {
-      duration: 2,
-      x: camEnd[0],
-      y: camEnd[1],
-      z: camEnd[2],
-      ease: "circ.out",
-      onStart: () => {
-        this.flyLineFocusGroup && (this.flyLineFocusGroup.visible = false)
-      },
-      onUpdate: () => {
-        // ✅ 相机移动过程中持续看向地图中心,确保 3D 地图居中显示
-        this.camera.instance.lookAt(0, 0, 0)
-      },
-      onComplete: () => {
-        this.camera.instance.lookAt(0, 0, 0)
-      },
-    })
+    // ✅ 省级看板：从全国跳转过来时,跳过 fog 拉远/破雾动画(看起来很别扭)
+    //    直接显示 mapGroup,保证入场连贯
+    if (this.mapGroupRef) this.mapGroupRef.visible = true
 
-    tl.to(
-      this.focusMapGroup.position,
-      { duration: 1, x: 0, y: 0, z: 0 },
-      "focusMap"
-    )
+    // ✅ 相机：直接设到最终位置 + lookAt,不再做 2s 推近动画
+    //    跳转过来时不需要"从远到近"的过渡,直接就是最终视角
+    this.camera.instance.position.set(camEnd[0], camEnd[1], camEnd[2])
+    this.camera.instance.lookAt(0, -2.5, 0)
+    this.flyLineFocusGroup && (this.flyLineFocusGroup.visible = false)
 
-    tl.to(
-      this.focusMapGroup.scale,
-      {
-        duration: 1,
-        x: 1,
-        y: 1,
-        z: 1,
-        ease: "circ.out",
-        onComplete: () => {
-          this.flyLineGroup && (this.flyLineGroup.visible = true)
-          this.scatterGroup && (this.scatterGroup.visible = true)
-          this.InfoPointGroup && (this.InfoPointGroup.visible = true)
-          this.createInfoPointLabelLoop && this.createInfoPointLabelLoop()
-        },
-      },
-      "focusMap"
-    )
+    // ✅ focusMapGroup 位置直接到位(不再 1s 缓动)
+    tl.set(this.focusMapGroup.position, { x: 0, y: 0, z: 0 }, 0)
+
+    // ✅ focusMapGroup scale：直接弹到 1(原来是 1.2s 从 0.001 弹起)
+    //    省级看板不玩"从扁平立起来"的把戏,直接就是立体的
+    this.focusMapGroup.scale.set(1, 1, 1)
+    // 立刻把之前隐藏的元素显示出来
+    this.flyLineGroup && (this.flyLineGroup.visible = true)
+    this.scatterGroup && (this.scatterGroup.visible = true)
+    this.InfoPointGroup && (this.InfoPointGroup.visible = true)
+    this.createInfoPointLabelLoop && this.createInfoPointLabelLoop()
+    this.healthMarkerGroup && (this.healthMarkerGroup.visible = true)
 
     // ✅ 市级看板 hideTopFace=true 时,focusMapTopMaterial 为 null,跳过动画
     if (this.focusMapTopMaterial) {
@@ -2172,6 +2423,9 @@ export class World extends Mini3d {
       "focusMapOpacity"
     )
 
+    // ✅ 用户要求: 各市名等地图加载出来后再显示
+    //    把 otherLabel(省名+装饰图标)和 regionLabels(各市名)都延迟到 focusMapOpacity+=1
+    //    也就是顶面/侧面材质淡入完成、地图完全可见之后再统一显示标签
     if (this.otherLabel) {
       this.otherLabel.map((item, index) => {
         let element = item.element.querySelector(".other-label")
@@ -2182,36 +2436,58 @@ export class World extends Mini3d {
         tl.to(
           element,
           {
-            duration: 1,
-            delay: 0.1 * index,
+            duration: 0.6,
+            delay: 0.05 * index,
             translateY: 0,
             opacity: 1,
             ease: "circ.out",
           },
-          "focusMapOpacity"
+          "focusMapOpacity+=0.5"
         )
       })
     }
 
-    // ✅ 市级看板 hideTopFace=true 时,mapLineMaterial 为 null,跳过描边线动画
+    // ✅ 各市名(济南市/青岛市等)在 focusMapOpacity+=0.5 标签处显示
+    //    材质淡入到一半时(0.3s)开始出地名,跟省名同步
+    if (this.regionLabels && this.regionLabels.length) {
+      this.regionLabels.forEach((label, index) => {
+        if (!label?.element) return
+        tl.to(
+          label.element,
+          {
+            duration: 0.5,
+            delay: 0.03 * index,
+            opacity: 1,
+            ease: "circ.out",
+          },
+          "focusMapOpacity+=0.5"
+        )
+        // 同步把 label3d 从 hide() 切到 show()
+        tl.call(() => { try { label.show() } catch (e) {} }, [], "focusMapOpacity+=0.5")
+      })
+    }
+
+    // ✅ 对齐全国地图 map.js: 描边线 opacity 0 → 1(纯白)
+    //    真正的动态流光由 createStorke() 的 pathLine3 纹理负责,不再叠 dashed 亮青线
+    // ✅ 市级看板(cityMapMode) 且有 districtDivisions 时:
+    //    mapLine(白色外轮廓线) 与 districtDivisionLines(白色区县分割线) 会重复画市界,
+    //    造成双层白线重叠。改为保持 mapLine 透明,只靠 districtDivisionLines 画单层白线.
     if (this.mapLineMaterial) {
-      tl.to(
-        this.mapLineMaterial,
-        // ✅ 亮色模式:opacity 1.0(清晰亮色)
-        //    暗色模式:opacity 0.55 — 用户要求描边再暗一点,不要喧宾夺主
-        {
-          duration: this.brightTopLine ? 0.8 : 0.5,
-          delay: this.brightTopLine ? 0.4 : 0.3,
-          opacity: this.brightTopLine ? 1.0 : 0.55,
-        },
-        "focusMapOpacity"
-      )
+      if (this.cityMapMode && this.districtDivisions?.features?.length) {
+        // 保持透明,不显示mapLine
+      } else {
+        tl.to(
+          this.mapLineMaterial,
+          { duration: 0.4, delay: 0.1, opacity: 1 },
+          "focusMapOpacity"
+        )
+      }
     }
 
     if (this.rotateBorder1) {
       tl.to(
         this.rotateBorder1.scale,
-        { delay: 0.3, duration: 1, x: 1, y: 1, z: 1, ease: "circ.out" },
+        { delay: 0.1, duration: 0.5, x: 1, y: 1, z: 1, ease: "circ.out" },
         "focusMapOpacity"
       )
     }
@@ -2219,8 +2495,8 @@ export class World extends Mini3d {
       tl.to(
         this.rotateBorder2.scale,
         {
-          duration: 1,
-          delay: 0.5,
+          duration: 0.5,
+          delay: 0.2,
           x: 1,
           y: 1,
           z: 1,
@@ -2237,19 +2513,20 @@ export class World extends Mini3d {
       tl.call(() => {
         this.flyLineFocusGroup && (this.flyLineFocusGroup.visible = true)
         emitter.$emit("mapPlayComplete")
-      }, [], "focusMapOpacity+=1")
+      }, [], "focusMapOpacity+=0.5")
     }
 
-    if (this.allBar) {
+    // ✅ 县区级看板（hideBars=true）：allBar 存的是 guangQuan Group，不再单独做 scale 动画
+    //    脉冲环的动画由 allGuangquan 负责，这里跳过
+    if (this.allBar && !this.hideBars) {
       this.allBar.map((item, index) => {
         if (item.userData.name === "广州市") return false
-        // ✅ 支持自定义目标缩放（学校标记点用 0.6，光柱默认 1）
         const ts = item.userData.targetScale || 1
         tl.to(
           item.scale,
           {
-            duration: 1,
-            delay: 0.1 * index,
+            duration: 0.6,
+            delay: 0.05 * index,
             x: ts,
             y: ts,
             z: ts,
@@ -2259,37 +2536,43 @@ export class World extends Mini3d {
         )
       })
     }
-    if (this.allBarMaterial) {
+    // ✅ 县区级看板没有 allBarMaterial，跳过
+    if (this.allBarMaterial && !this.hideBars) {
       this.allBarMaterial.map((item, index) => {
-        tl.to(item, { duration: 1, delay: 0.1 * index, opacity: 1, ease: "circ.out" }, "bar")
+        tl.to(item, { duration: 0.5, delay: 0.05 * index, opacity: 1, ease: "circ.out" }, "bar")
       })
     }
     if (this.allGuangquan) {
       this.allGuangquan.map((item, index) => {
         tl.to(
           item.children[0].scale,
-          { duration: 1, delay: 0.1 * index, x: 1, y: 1, z: 1, ease: "circ.out" },
+          { duration: 0.6, delay: 0.05 * index, x: 1, y: 1, z: 1, ease: "circ.out" },
           "bar"
         )
         tl.to(
           item.children[1].scale,
-          { duration: 1, delay: 0.1 * index, x: 1, y: 1, z: 1, ease: "circ.out" },
+          { duration: 0.6, delay: 0.05 * index, x: 1, y: 1, z: 1, ease: "circ.out" },
           "bar"
         )
       })
     }
     if (this.allProvinceLabel) {
       this.allProvinceLabel.map((item, index) => {
+        // ✅ 县区级看板（hideBars=true）：新标签 .school-map-name 始终显示，不做动画
+        if (this.hideBars) {
+          const schoolLabel = item.element.querySelector(".school-map-name")
+          if (schoolLabel) {
+            schoolLabel.style.opacity = "1"
+          }
+          return
+        }
+        // ✅ 省/市级：原有动画逻辑
         let element = item.element.querySelector(".provinces-label-wrap")
         if (!element) return
-        // ✅ 县区级看板的学校名标签默认隐藏、hover 才显示
-        //    跳过 GSAP 渐显动画,避免它跟 hover 控制的 opacity 冲突
         if (this.hideMapLabel && this._schoolLabels?.includes(item)) return
-        // ✅ 县区级看板已去掉数字+单位+排名,只渲染 school-name,所以不再做数字动画
-        //    用 fromTo 显式控制,起点 = 屏幕下方(200%)→终点 = 学校上方(-120%),保留 transform 居中(-50%)
         tl.fromTo(
           element,
-          { x: 0, y: 0, opacity: 0 },  // 起点(CSS 已有 transform: translate(-50%, 200%))
+          { x: 0, y: 0, opacity: 0 },
           {
             duration: 1,
             delay: 0.2 * index,
@@ -2298,12 +2581,59 @@ export class World extends Mini3d {
             opacity: 1,
             ease: "circ.out",
             onUpdate: () => {
-              // 动画过程中持续把 transform 重置为 translate(-50%, -120%) + opacity
-              // GSAP 的 x/y 不会覆盖 CSS transform 中的 translate,所以这里手动维持位置
               element.style.transform = "translate(-50%, -120%)"
             },
           },
           "bar"
+        )
+      })
+    }
+
+    // ===== ✅ 光柱顶部"数字 + 排名"标签 (.bar-value-wrap) 渐显动画 =====
+    if (this.allProvinceLabel) {
+      this.allProvinceLabel.map((item, index) => {
+        const wrap = item.element.querySelector(".bar-value-wrap")
+        if (!wrap) return
+        // 省/市级才用 bar-value-label，县区级（hideBars=true）用 labelStyle04
+        tl.fromTo(
+          wrap,
+          { opacity: 0, y: 10 },
+          {
+            duration: 0.6,
+            delay: 0.3 + 0.04 * index,
+            opacity: 1,
+            y: 0,
+            ease: "circ.out",
+          },
+          "bar"
+        )
+      })
+    }
+
+    // ===== ✅ 散点 (createScatter) 弹出动画 =====
+    if (this.scatterGroup?.children) {
+      this.scatterGroup.children.forEach((sprite, index) => {
+        const targetScale = sprite.scale.x || 0.2
+        tl.fromTo(
+          sprite.scale,
+          { x: 0, y: 0, z: 0 },
+          { duration: 0.6, delay: 0.04 * index, x: targetScale, y: targetScale, z: targetScale, ease: "back.out(1.7)" },
+          "bar"
+        )
+      })
+    }
+
+    // ===== ✅ 监测站 (createInfoPoint) 弹出动画 =====
+    if (this.InfoPointGroup?.children) {
+      this.InfoPointGroup.children.forEach((sprite, index) => {
+        if (!sprite?.userData?.position) return
+        const targetScale = sprite.scale.x || 0.8
+        // Sprite 会被 InfoPointGroup visibility=false 隐藏,这里在 "bar" 时刻再触发弹入
+        tl.fromTo(
+          sprite.scale,
+          { x: 0, y: 0, z: 0 },
+          { duration: 0.5, delay: 0.04 * index, x: targetScale, y: targetScale, z: targetScale, ease: "back.out(1.7)" },
+          "bar+=0.3"
         )
       })
     }
@@ -2404,6 +2734,225 @@ export class World extends Mini3d {
       .center(this.geoProjectionCenter)
       .scale(this.geoProjectionScale)
       .translate([0, 0])(args)
+  }
+
+  /**
+   * ✅ 按实际地理位置提取坐标
+   *    优先级：_visualCenters[name](polylabel 视觉中心) > centroid(质心) > center(中心) > [lng, lat]
+   *    关键：用 polylabel 算的视觉中心替代手写 centroid,
+   *    解决"重庆光柱跑到中国地图北边"等位置错位问题
+   *    createBar / createScatter / createInfoPoint / createFlyLine / createSchoolMarkers 共用
+   *
+   *    ⚠️ 安全检查：如果 polylabel 算出来的视觉中心**不在当前 mapGeoJson 的 bbox 内**,
+   *    说明算法跑挂了(比如山东省算出 [144,55]),直接 fallback 到质心,
+   *    保证光柱/散点至少落在地图区域内
+   */
+  _pickCoord(d) {
+    if (!d) return null
+    // 1️⃣ 优先：polylabel 算的视觉中心（基于当前 mapGeoJson 真实多边形）
+    if (d.name && this._visualCenters) {
+      const vc = this._visualCenters[d.name]
+      if (Array.isArray(vc) && vc.length === 2 && isFinite(vc[0]) && isFinite(vc[1])) {
+        // ✅ 安全检查：vc 必须在 mapGeoJson 的 bbox 内
+        if (this._isCoordInMapBbox(vc)) return vc
+      }
+    }
+    // 2️⃣ 次优：centroid（数据中预计算的质心）
+    if (Array.isArray(d.centroid) && d.centroid.length === 2 && isFinite(d.centroid[0]) && isFinite(d.centroid[1])) {
+      return d.centroid
+    }
+    // 3️⃣ 再次：center（数据中的中心点）
+    if (Array.isArray(d.center) && d.center.length === 2 && isFinite(d.center[0]) && isFinite(d.center[1])) {
+      return d.center
+    }
+    // 4️⃣ 兜底：[lng, lat]（数据中单独的字段）
+    if (d.lng != null && d.lat != null && isFinite(d.lng) && isFinite(d.lat)) {
+      return [d.lng, d.lat]
+    }
+    return null
+  }
+
+  /**
+   * ✅ 安全检查：坐标 [lng, lat] 是否在 mapGeoJson 的 bbox 内
+   *    用于过滤掉 polylabel 算飞的坏点
+   */
+  _isCoordInMapBbox(coord) {
+    if (!this._mapBbox) {
+      // 懒加载：第一次调用时算 mapGeoJson 的整体 bbox
+      const data = this.mapGeoJson
+      if (!data?.features?.length) return true  // 没数据就放行
+      let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity
+      const walk = (coords) => {
+        if (!Array.isArray(coords)) return
+        if (typeof coords[0] === "number") {
+          if (coords[0] < minLng) minLng = coords[0]
+          if (coords[0] > maxLng) maxLng = coords[0]
+          if (coords[1] < minLat) minLat = coords[1]
+          if (coords[1] > maxLat) maxLat = coords[1]
+          return
+        }
+        for (const c of coords) walk(c)
+      }
+      data.features.forEach((f) => {
+        if (f.geometry?.coordinates) walk(f.geometry.coordinates)
+      })
+      this._mapBbox = { minLng, maxLng, minLat, maxLat }
+    }
+    const [lng, lat] = coord
+    const b = this._mapBbox
+    // 允许 5% 的 bbox 边缘容差,避免边界点被误判
+    const dx = (b.maxLng - b.minLng) * 0.05
+    const dy = (b.maxLat - b.minLat) * 0.05
+    return lng >= b.minLng - dx && lng <= b.maxLng + dx &&
+           lat >= b.minLat - dy && lat <= b.maxLat + dy
+  }
+
+  /**
+   * ✅ 计算"区域视觉中心"(polylabel 算法)
+   *    遍历当前 mapGeoJson 的每个 feature,算其内部最远点的近似位置
+   *    用于 createBar / createScatter / createInfoPoint 精确定位
+   *    替代手写 centroid(可能与真实地图位置有偏差)
+   */
+  _computeRegionVisualCenters() {
+    const result = {}
+    const data = this.mapGeoJson
+    if (!data?.features?.length) return result
+
+    data.features.forEach((feature) => {
+      const name = feature.properties?.name
+      if (!name) return
+
+      const geom = feature.geometry
+      if (!geom) return
+
+      const outerRings = []
+      // ✅ Polygon 与 MultiPolygon 都要处理(并兼容 transfromMapGeoJSON 已转的情况)
+      if (geom.type === "Polygon") {
+        if (Array.isArray(geom.coordinates?.[0]) && Array.isArray(geom.coordinates[0][0])) {
+          outerRings.push(geom.coordinates[0])
+        } else if (Array.isArray(geom.coordinates?.[0])) {
+          outerRings.push(geom.coordinates[0])
+        }
+      } else if (geom.type === "MultiPolygon") {
+        for (const poly of geom.coordinates) {
+          if (Array.isArray(poly?.[0]) && Array.isArray(poly[0][0])) {
+            outerRings.push(poly[0])
+          }
+        }
+      }
+      if (!outerRings.length) return
+
+      // 选最大面积的外环
+      let bestRing = null
+      let bestArea = -1
+      for (const ring of outerRings) {
+        const a = Math.abs(this._ringSignedArea(ring))
+        if (a > bestArea) {
+          bestArea = a
+          bestRing = ring
+        }
+      }
+      if (!bestRing) return
+
+      // ✅ 性能优化：粗扫 2°，refine 0.5°，降低 25 倍计算量
+      const pole = this._polylabelInRing(bestRing, 2.0, 0.5)
+      if (pole) {
+        result[name] = pole
+        return
+      }
+      const c = this._ringCentroid(bestRing)
+      if (c) result[name] = c
+    })
+    return result
+  }
+
+  _polylabelInRing(ring, coarseStep = 2.0, fineStep = 0.5) {
+    let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity
+    for (const p of ring) {
+      if (p[0] < minLng) minLng = p[0]
+      if (p[0] > maxLng) maxLng = p[0]
+      if (p[1] < minLat) minLat = p[1]
+      if (p[1] > maxLat) maxLat = p[1]
+    }
+    let best = this._polylabelSearch(ring, minLng, minLat, maxLng, maxLat, coarseStep)
+    if (!best) return null
+    const refine = this._polylabelSearch(
+      ring,
+      best[0] - coarseStep, best[1] - coarseStep, best[0] + coarseStep, best[1] + coarseStep, fineStep
+    )
+    return refine || best
+  }
+
+  _polylabelSearch(ring, minLng, minLat, maxLng, maxLat, step) {
+    let best = null
+    let bestDist = -1
+    for (let lng = minLng; lng <= maxLng; lng += step) {
+      for (let lat = minLat; lat <= maxLat; lat += step) {
+        const point = [lng, lat]
+        if (!this._pointInRing(point, ring)) continue
+        const d = this._pointToRingMinDistance(point, ring)
+        if (d > bestDist) {
+          bestDist = d
+          best = point
+        }
+      }
+    }
+    return best
+  }
+
+  _pointInRing(point, ring) {
+    const [px, py] = point
+    let inside = false
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i][0], yi = ring[i][1]
+      const xj = ring[j][0], yj = ring[j][1]
+      const intersect = ((yi > py) !== (yj > py)) &&
+        (px < (xj - xi) * (py - yi) / (yj - yi + 1e-12) + xi)
+      if (intersect) inside = !inside
+    }
+    return inside
+  }
+
+  _pointToRingMinDistance(point, ring) {
+    let minDist = Infinity
+    const [px, py] = point
+    for (let i = 0; i < ring.length - 1; i++) {
+      const [ax, ay] = ring[i]
+      const [bx, by] = ring[i + 1]
+      const dx = bx - ax, dy = by - ay
+      const len2 = dx * dx + dy * dy || 1e-12
+      let t = ((px - ax) * dx + (py - ay) * dy) / len2
+      t = Math.max(0, Math.min(1, t))
+      const cx = ax + t * dx, cy = ay + t * dy
+      const d = Math.hypot(px - cx, py - cy)
+      if (d < minDist) minDist = d
+    }
+    return minDist
+  }
+
+  _ringSignedArea(ring) {
+    let a = 0
+    for (let i = 0, n = ring.length; i < n; i++) {
+      const [x1, y1] = ring[i]
+      const [x2, y2] = ring[(i + 1) % n]
+      a += (x2 - x1) * (y2 + y1)
+    }
+    return a / 2
+  }
+
+  _ringCentroid(ring) {
+    let cx = 0, cy = 0, area = 0
+    for (let i = 0, n = ring.length; i < n; i++) {
+      const [x1, y1] = ring[i]
+      const [x2, y2] = ring[(i + 1) % n]
+      const cross = x1 * y2 - x2 * y1
+      cx += (x1 + x2) * cross
+      cy += (y1 + y2) * cross
+      area += cross
+    }
+    area /= 2
+    if (Math.abs(area) < 1e-12) return null
+    return [cx / (6 * area), cy / (6 * area)]
   }
 
   update() {

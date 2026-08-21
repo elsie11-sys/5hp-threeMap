@@ -161,13 +161,22 @@ async function loadRegion() {
     mapCfg: {
       // ✅ 启用 autoFit 自动居中、自适应缩放，与市/县区级保持一致
       autoFit: true,
-      // ✅ 省级地图默认展示更小（目标投影跨度 22 单位）
-      autoFitTargetSpan: 22,
+      // ✅ 省级地图目标投影跨度 18 单位 — 比之前 22 更小
+      //    保证山东/广东这种横向跨度大的省份默认完整居中展示,不与左右两侧图表重叠
+      autoFitTargetSpan: 18,
+      // ✅ 飞线中心改为省会城市（province.center）:用户要求"以省会城市为中心向周边市发射飞线"
+      //    焦点环 createFocus 也直接用这个坐标,会落在省会位置上
       flyLineCenter: province.value.center,
+      // ✅ 省级看板统一优化模式：去掉轮播监测站 tips + 旧散点 + 光柱顶部"数值+市名+排名"标签
+      //    改为统一的彩色小坐标 + hover 黑色 tips（同全国地图中的一致）
+      //    只影响 World.js 路径,全国看板走 map.js 不受影响
+      provinceMapMode: true,
       // ✅ 省级 3D 块体厚度统一为 0.5（与全国/市/县区一致,避免太厚）
       depth: 0.5,
-      // ✅ 省级看板：去掉地图上的"健康小点 + 黑色 tips"散点，地图更干净
-      hideHealthMarkers: true,
+      // ✅ 省级看板：每个城市显示彩色小坐标 + 黑色 tips(同全国地图中散点风格一致)
+      //    之前设为 true 是为了干净,但用户要求"各市去内显示彩色小坐标图标,鼠标指向时显示黑色 tips"
+      //    createDistrictHealthMarkers 会用 provinceData 的每个城市位置生成 marker + hover 黑色 tip
+      hideHealthMarkers: false,
       // ✅ 省级看板：最上层描线用亮色 + 动态加载（流光扫过）
       brightTopLine: true,
       cameraStart: [-13.767695123014105, 12.990152163077308, 39.28228164159694],
@@ -187,11 +196,25 @@ onMounted(() => { loadRegion() })
 // ✅ 监听 World.js 发送的城市点击下钻事件
 emitter.$on("map-city-click", onMapCityClick)
 emitter.$on("mapPlayComplete", onMapPlayComplete)
+// ✅ 监听 tab 切换(视力/龋齿/...):刷新散点颜色 + hover tip 内容
+emitter.$on("map-tab-change", onMapTabChange)
 
 onBeforeUnmount(() => {
   emitter.$off("map-city-click", onMapCityClick)
   emitter.$off("mapPlayComplete", onMapPlayComplete)
+  emitter.$off("map-tab-change", onMapTabChange)
 })
+
+/**
+ * ✅ tab 切换时同步刷新 World.js 里的散点等级颜色 + 黑色 tip 内容
+ *    (同 city/index.vue 的 onTabChange 一致,只针对省级看板生效)
+ */
+function onMapTabChange(tab) {
+  const world = mapRef.value?.getWorld?.()
+  if (world && world.updateDistrictHealthMarkers) {
+    world.updateDistrictHealthMarkers(tab)
+  }
+}
 
 function onMapCityClick(data) {
   if (!data?.name) return

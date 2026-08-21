@@ -110,6 +110,7 @@ export const PROVINCE_HEALTH = {
   "上海市":           { vision: 73.6, oral: 24.3, mental: 16.2, weight: 11.6, spine:  5.4 },
   "江苏省":           { vision: 75.4, oral: 27.5, mental: 15.2, weight: 14.6, spine:  8.4 },
   "浙江省":           { vision: 76.1, oral: 26.8, mental: 15.8, weight: 12.1, spine:  6.5 },
+  "台湾省":           { vision: 65.4, oral: 28.7, mental: 14.8, weight: 15.4, spine:  7.2 },
 }
 
 /**

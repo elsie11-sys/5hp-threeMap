@@ -17,6 +17,8 @@ import arrow from "@/assets/texture/arrow.png"
 import point from "@/assets/texture/point1.png"
 import flyLineFocus from "@/assets/texture/guangquan01.png"
 import mapFlyline from "@/assets/texture/flyline6.png"
+// ✅ 渐变光柱纹理（山东省专用）
+import gradualBar from "@/assets/texture/光柱.png"
 // ✅ 新增：全球深色地形背景图（需求5，图3形式铺底）
 import worldDark from "@/assets/texture/world-dark.png"
 // 焦点贴图
@@ -72,6 +74,8 @@ export class Assets {
       { type: "Texture", name: "mapFlyline", path: mapFlyline },
       { type: "Texture", name: "arrow", path: arrow },
       { type: "Texture", name: "point", path: point },
+      // ✅ 渐变光柱纹理（山东省专用，3 plane 围成三棱柱光柱）
+      { type: "Texture", name: "gradualBar", path: gradualBar },
       // ✅ 新增：注册 worldDark，map.js 里 this.getResource("worldDark") 即可取用
       { type: "Texture", name: "worldDark", path: worldDark },
 

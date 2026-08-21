@@ -206,6 +206,58 @@ defineExpose({ world: worldRef, play })
 
   .decoration-label { .label-icon { display: block; width: 40px; height: 40px; } }
 
+  /* ✅ 严格照搬 E 盘 map.vue .provinces-label — 大光柱顶部"数字 + 城市名 + 排名"标签 */
+  .provinces-label {
+    &-wrap {
+      transform: translate(50%, 200%);
+      opacity: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 18px;
+      width: 200px;
+      height: 53px;
+      border-radius: 30px 30px 30px 0px;
+      background: rgba(0, 0, 0, 0.4);
+    }
+    .number {
+      color: #fff;
+      font-size: 30px;
+      font-weight: 700;
+      .unit {
+        color: #fff;
+        font-size: 12px;
+        font-weight: 400;
+        opacity: 0.5;
+        padding-left: 5px;
+      }
+    }
+    .name {
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      span { display: block; }
+      .en {
+        color: #fff;
+        font-size: 10px;
+        opacity: 0.5;
+        font-weight: 700;
+      }
+    }
+    .no {
+      color: #7efbf6;
+      text-shadow: 0 0 5px #7efbf6, 0 0 10px #7efbf6;
+      font-size: 30px;
+      font-weight: 700;
+    }
+    .yellow {
+      .no {
+        color: #fef99e !important;
+        text-shadow: 0 0 5px #fef99e, 0 0 10px #fef99e !important;
+      }
+    }
+  }
+
   /* ✅ 严格照搬参考项目 .other-label: 起始隐藏,GSAP 渐入 */
   .other-label {
     transform: translateY(200%);

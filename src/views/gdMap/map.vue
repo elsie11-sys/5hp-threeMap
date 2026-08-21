@@ -21,11 +21,20 @@ onBeforeUnmount(() => {
 });
 
 function loadMap(assets) {
-  canvasMap.value = new World(document.getElementById("canvasMap"), assets);
-  canvasMap.value.time.pause();
+  try {
+    canvasMap.value = new World(document.getElementById("canvasMap"), assets);
+    canvasMap.value.time.pause();
+  } catch (e) {
+    console.error("[map.vue] loadMap 构造 World 失败:", e);
+    canvasMap.value = null;
+  }
 }
 
 async function play() {
+  if (!canvasMap.value) {
+    console.warn("[map.vue] play() 被调用但 canvasMap.value 为 null（loadMap 可能未完成或失败）");
+    return;
+  }
   canvasMap.value.time.resume();
   canvasMap.value.animateTl.timeScale(1);
   canvasMap.value.animateTl.play();
@@ -39,6 +48,51 @@ defineExpose({
 </script>
 
 <style lang="scss">
+/* ✅ 光柱顶部"数字 + 排名"标签 — 顶层作用域,确保 Label3D 插入的元素能命中 */
+.bar-value-label {
+  .bar-value-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 12px;
+    background: rgba(0, 18, 40, 0.78);
+    border: 1px solid rgba(48, 220, 255, 0.55);
+    border-radius: 12px;
+    box-shadow: 0 0 8px rgba(48, 220, 255, 0.4);
+    white-space: nowrap;
+    user-select: none;
+    pointer-events: none;
+    transform: translate(-50%, -100%);
+  }
+  .bar-value-text {
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: "AlibabaPuHuiTi", sans-serif;
+    text-shadow: 0 0 4px rgba(48, 220, 255, 0.5);
+  }
+  .bar-value-rank {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    background: rgba(48, 220, 255, 0.18);
+    border-radius: 6px;
+    border: 1px solid rgba(48, 220, 255, 0.4);
+    .rank-name {
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 10px;
+      font-weight: 500;
+    }
+    .rank-num {
+      color: #30dcff;
+      font-size: 12px;
+      font-weight: 700;
+      text-shadow: 0 0 4px rgba(48, 220, 255, 0.6);
+    }
+  }
+}
+
 .map {
   position: absolute;
   z-index: 1;
@@ -54,12 +108,12 @@ defineExpose({
     background: rgba(0, 0, 0, 0.5);
     color: #a3dcde;
     font-size: 14px;
-    width: 170px;
+    width: 200px;        // ✅ 加宽 170→200,"宁夏回族自治区"等长名不再与百分比重叠
+    min-width: 200px;    // 防止被内容撑开
     height: 106px;
     padding: 16px 12px 0;
     margin-bottom: 30px;
     will-change: transform;
-
     &-wrap {
       &:after,
       &:before {
@@ -79,7 +133,6 @@ defineExpose({
         right: 0;
         border-right: 1px solid #4b87a6;
       }
-
       &-inner {
         &:after,
         &:before {
@@ -127,9 +180,16 @@ defineExpose({
         .label {
           width: 60px;
           padding-left: 10px;
+          flex-shrink: 0;     // ✅ 防止 label 被压缩
         }
         .value {
           color: #ffffff;
+          flex: 1;            // ✅ value 占据剩余空间,长名也不会顶出右边界
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          text-align: right;
+          padding-right: 8px;
         }
       }
     }
