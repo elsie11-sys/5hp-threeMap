@@ -26,29 +26,29 @@
     </template>
 
     <!-- ✅ 左上:实验中学数据统计(2 块大数字) -->
-    <template #leftTop>
-      <SchoolStatsCards :school="school" :tab="activeTab" />
+    <template #leftTop="{ fillParent }">
+      <SchoolStatsCards :school="school" :tab="activeTab" :fill-parent="fillParent" />
     </template>
     <!-- ✅ 左中:一人一档·快速查询(搜索 + 表格) -->
-    <template #leftMid>
-      <StudentQueryChart :school="school" :tab="activeTab" />
+    <template #leftMid="{ fillParent }">
+      <StudentQueryChart :school="school" :tab="activeTab" :fill-parent="fillParent" />
     </template>
     <!-- ✅ 左下:视力人群分档(与全国总览一致,m-pie 3D 透视饼图) -->
-    <template #leftBot>
-      <VisionPopulationDist :tab="activeTab" />
+    <template #leftBot="{ fillParent }">
+      <VisionPopulationDist :tab="activeTab" :fill-parent="fillParent" />
     </template>
 
     <!-- ✅ 右上:性别/年级对比(双 Y 轴柱+折线) -->
-    <template #rightTop>
-      <GenderGradeCompareChart :school="school" :tab="activeTab" />
+    <template #rightTop="{ fillParent }">
+      <GenderGradeCompareChart :school="school" :tab="activeTab" :fill-parent="fillParent" />
     </template>
     <!-- ✅ 右中:调控结果评估(柱状对比) -->
-    <template #rightMid>
-      <RegulationResultChart :school="school" :tab="activeTab" />
+    <template #rightMid="{ fillParent }">
+      <RegulationResultChart :school="school" :tab="activeTab" :fill-parent="fillParent" />
     </template>
     <!-- ✅ 右下:干预跟踪记录 -->
-    <template #rightBot>
-      <InterventionTrackChart :school="school" :tab="activeTab" />
+    <template #rightBot="{ fillParent }">
+      <InterventionTrackChart :school="school" :tab="activeTab" :fill-parent="fillParent" />
     </template>
 
     <!-- ✅ 中央下方:年级·班级热力矩阵(全宽,占据 bottom 槽位) -->
@@ -115,8 +115,8 @@ function buildFallbackSchool(id) {
 
 const school = computed(() => getSchoolById(schoolId.value) || buildFallbackSchool(schoolId.value))
 
-// ✅ 顶部统计卡与县区级看板保持一致:用 districtCode + districtName 计算,展示整个县区的总览数据
-const stats = ref(buildRegionStats(districtCode.value, district.value?.name || districtCode.value || "县区级看板"))
+// ✅ 顶部统计卡按"当前学校"计算(切学校时实时刷新);与县区/市级看板的"按最细筛选算"行为一致
+const stats = ref(buildRegionStats(schoolId.value, school.value?.name || schoolId.value || "学校"))
 
 // ✅ 标题格式与其他看板统一:XX学生健康监测大屏
 const titleText = computed(() => school.value ? `${school.value.name}学生健康监测大屏` : "学校健康监测大屏")
@@ -140,9 +140,12 @@ const breadcrumb = computed(() => {
 })
 
 function buildStats() {
-  // ✅ 顶部统计始终展示当前县区(与县区级看板一致)
-  const name = district.value?.name || districtCode.value || "县区级看板"
-  stats.value = buildRegionStats(districtCode.value, name)
+  // ✅ 顶部统计按"当前学校"算 — 切换学校时 stats 实时刷新
+  //    注意:这里直接读 route 而非 school computed — 避免 watch 触发时 computed 还未同步
+  const id = schoolId.value
+  const cur = getSchoolById(id) || buildFallbackSchool(id)
+  const name = cur?.name || id || "学校"
+  stats.value = buildRegionStats(id, name)
 }
 
 watch(schoolId, () => buildStats(), { immediate: false })

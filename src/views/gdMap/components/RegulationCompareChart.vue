@@ -1,6 +1,6 @@
 <template>
   <div class="chart-box">
-    <m-card title="试点学校调控前后对比" :width="cardWidth" :height="cardHeight">
+    <m-card title="试点学校调控前后对比" :width="cardWidth" :height="cardHeight" :fill-parent="fillParent">
       <div class="cmp-wrap" v-if="stats.schoolCount > 0">
         <!-- 顶部 KPI -->
         <div class="kpi-row">
@@ -74,10 +74,13 @@ import mCard from "@/components/mCard/index.vue"
 const props = defineProps({
   tab: { type: String, default: "vision" },
   schools: { type: Array, default: () => [] },
+  // ✅ zoom 放大时由 DashboardFrame/gdMap 通过 scoped slot 传 true,让 m-card 撑满父容器
+  fillParent: { type: Boolean, default: false },
 })
 
-const cardWidth = 440
-const cardHeight = 275
+// ✅ fillParent=true 时 width/height 用 100% 撑满,否则保持默认 440×275
+const cardWidth = computed(() => props.fillParent ? "100%" : 440)
+const cardHeight = computed(() => props.fillParent ? "100%" : 275)
 
 const stats = computed(() => {
   const list = props.schools || []
@@ -98,14 +101,14 @@ const stats = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  height: calc(100% - 36px);
+  height: 100%;   /* ✅ m-card-bd-content 已经 top:36px 让出 header,这里直接 100% */
   padding: 6px 10px;
   box-sizing: border-box;
 }
 
 .cmp-empty {
   display: flex; align-items: center; justify-content: center;
-  height: calc(100% - 36px);
+  height: 100%;   /* ✅ m-card-bd-content 已经 top:36px 让出 header */
   color: rgba(200, 225, 255, 0.4); font-size: 13px;
 }
 

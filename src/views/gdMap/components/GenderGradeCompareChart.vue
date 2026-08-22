@@ -1,6 +1,6 @@
 <template>
   <div class="chart-box">
-    <m-card title="性别/年级近视率对比" :width="cardWidth" :height="cardHeight">
+    <m-card :title="meta.cardTitle" :width="cardWidth" :height="cardHeight" :fill-parent="fillParent">
       <div class="gs-wrap">
         <!-- ✅ 顶部两块大数字(参考图2) -->
         <div class="gs-stats">
@@ -35,14 +35,18 @@ import VChart from "vue-echarts"
 const props = defineProps({
   tab: { type: String, default: "vision" },
   school: { type: Object, default: () => ({}) },
+  // ✅ zoom 放大时由 DashboardFrame 通过 scoped slot 传 true
+  fillParent: { type: Boolean, default: false },
 })
 
-const cardWidth = 420
-const cardHeight = 275
+// ✅ fillParent=true 时 width/height 用 100% 撑满
+const cardWidth = computed(() => props.fillParent ? "100%" : 420)
+const cardHeight = computed(() => props.fillParent ? "100%" : 275)
 
 // ✅ 5 个 tab 的元数据(标题/指标名/数值范围/男/女配色)
 const TAB_META = {
   vision: {
+    cardTitle: "性别/年级近视率对比",
     metrics: [
       { label: "男生近视率", unit: "%" },
       { label: "女生近视率", unit: "%" },
@@ -53,6 +57,7 @@ const TAB_META = {
     diffBase: 8,
   },
   oral: {
+    cardTitle: "性别/年级龋齿率对比",
     metrics: [
       { label: "男生龋齿率", unit: "%" },
       { label: "女生龋齿率", unit: "%" },
@@ -63,6 +68,7 @@ const TAB_META = {
     diffBase: 4,
   },
   mental: {
+    cardTitle: "性别/年级心理问题率对比",
     metrics: [
       { label: "男生心理问题率", unit: "%" },
       { label: "女生心理问题率", unit: "%" },
@@ -73,6 +79,7 @@ const TAB_META = {
     diffBase: 3,
   },
   weight: {
+    cardTitle: "性别/年级超重肥胖率对比",
     metrics: [
       { label: "男生超重肥胖率", unit: "%" },
       { label: "女生超重肥胖率", unit: "%" },
@@ -83,6 +90,7 @@ const TAB_META = {
     diffBase: 4,
   },
   spine: {
+    cardTitle: "性别/年级脊柱弯曲异常率对比",
     metrics: [
       { label: "男生脊柱弯曲率", unit: "%" },
       { label: "女生脊柱弯曲率", unit: "%" },
@@ -246,7 +254,7 @@ const option = computed(() => {
 .gs-wrap {
   display: flex;
   flex-direction: column;
-  height: calc(100% - 36px);
+  height: 100%;   /* ✅ m-card-bd-content 已经 top:36px 让出 header */
   padding: 4px 8px 0;
 }
 

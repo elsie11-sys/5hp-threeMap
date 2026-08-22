@@ -173,12 +173,12 @@ function cellStyle(value) {
   box-sizing: border-box;
 }
 
-/* ✅ 内容区:hwrap = m-card 内容区(330-36) = 294px */
+/* ✅ 内容区:撑满 m-card 内容区(zoom 模式下 m-card 整体放大,hwrap 也跟着 100%) */
 .hwrap {
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 294px;
+  height: 100%;             /* ✅ 之前是固定 294px,zoom 时会显得太小 */
   padding: 2px 8px 4px 8px;
   overflow: hidden;
   box-sizing: border-box;

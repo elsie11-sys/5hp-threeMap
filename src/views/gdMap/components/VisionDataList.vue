@@ -1,6 +1,6 @@
 <template>
   <div class="chart-box">
-    <m-card :title="current.title" :width="cardWidth" :height="cardHeight">
+    <m-card :fill-parent="fillParent" :title="current.title" :width="cardWidth" :height="cardHeight">
       <div class="table-container">
         <!-- ✅ 表头：去掉边框和色块，直接用纯文字 -->
         <div class="table-header">
@@ -35,15 +35,15 @@
                 {{ row.name }}
               </div>
               <div class="col">
-                <span class="val-block" :class="`val-${getValueLevel(row.m1)}`">{{ row.m1 }}</span>
+                <span class="val-block" :class="`val-${getValueLevel(row.m1)}`">{{ formatVal(row.m1) }}</span>
               </div>
               <div class="col">
-                <span class="val-block" :class="`val-${getValueLevel(row.m2)}`">{{ row.m2 }}</span>
+                <span class="val-block" :class="`val-${getValueLevel(row.m2)}`">{{ formatVal(row.m2) }}</span>
               </div>
               <div class="col">
                 <span class="val-block both" :class="`val-${getValueLevel(row.m3)}`">
                   <i class="status-dot" :class="`dot-${getDotClass(row.m3)}`"></i>
-                  {{ row.m3 }}
+                  {{ formatVal(row.m3) }}
                 </span>
               </div>
               <div class="col wide">
@@ -78,10 +78,11 @@ const props = defineProps({
   data: { type: Array, default: null },
   // ✅ 自定义标题
   title: { type: String, default: "" },
+  fillParent: { type: Boolean, default: false },
 });
 
-const cardWidth = 420;
-const cardHeight = 275;
+const cardWidth = computed(() => props.fillParent ? "100%" : 420)
+const cardHeight = computed(() => props.fillParent ? "100%" : 275)
 
 // ✅ 5 个 tab 对应的列表数据（统一字段：name / m1 / m2 / m3 / location / date）
 const tabData = {
@@ -89,7 +90,7 @@ const tabData = {
     title: "视力数据列表",
     headers: ["左眼", "右眼", "双眼"],
     threshold: 0.6,
-    legendLabels: ["正常 (≥1.0)", "边缘 (0.8~1.0)", "轻度 (0.5~0.8)", "重度 (<0.5)"],
+    legendLabels: ["正常 (≥1.0)", "低度 (0.8~1.0)", "中度 (0.5~0.8)", "高度 (<0.5)"],
     data: [
       { name: "邱明晨", m1: "0.5",  m2: "0.5",  m3: "0.6", location: "坊前中学", date: "2023-12-06" },
       { name: "张翔斌", m1: "0.25", m2: "0.25", m3: "0.5", location: "坊前中学", date: "2023-12-06" },
@@ -203,6 +204,21 @@ function getValueLevel(v) {
   return "good";
 }
 function getDotClass(v) { return getValueLevel(v); }
+
+/**
+ * ✅ 显示值格式化
+ *    - vision tab:视力数值统一保留两位小数(0.5 → 0.50, 0.25 → 0.25, 1.5 → 1.50)
+ *    - 其他 tab:原样输出(龋齿数/心理评分/身高体重等)
+ */
+function formatVal(v) {
+  if (v == null || v === "") return ""
+  if (props.tab === "vision") {
+    const n = Number(v)
+    if (isNaN(n)) return String(v)
+    return n.toFixed(2)
+  }
+  return String(v)
+}
 
 // ✅ 每 3s 高亮一行
 let flashTimer = null;

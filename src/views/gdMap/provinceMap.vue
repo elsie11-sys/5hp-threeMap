@@ -32,21 +32,29 @@ onBeforeUnmount(() => {
  * payload: { assets, mapGeoJson, mapCfg, mapName, mapEnName, provinceData }
  */
 function loadMap(payload) {
+  // ✅ 销毁旧 World 实例(省级 → 市级 → 区级 → 校级 跨路由时复用同一个 component)
+  //    同时把失效的 canvas DOM 节点替换掉,避免 forceContextLoss 后
+  //    new WebGLRenderer 复用失效 context 触发 "Context Lost"
+  if (canvasMap.value) {
+    try { canvasMap.value.destroy(); } catch (e) {
+      console.warn("[provinceMap] 销毁旧地图实例:", e.message);
+    }
+    canvasMap.value = null;
+    const oldEl = document.getElementById("canvasMap");
+    if (oldEl && oldEl.parentNode) {
+      const newEl = document.createElement("canvas");
+      newEl.id = "canvasMap";
+      oldEl.parentNode.replaceChild(newEl, oldEl);
+    }
+  }
+
   const el = document.getElementById("canvasMap");
   if (!el) {
     console.error("[provinceMap] 未找到 canvas#canvasMap 元素");
     return;
   }
 
-  // ✅ 销毁旧的 World 实例(省/市/区/学校间切换时避免内存泄漏和动画循环残留)
-  if (canvasMap.value) {
-    try {
-      canvasMap.value.destroy();
-    } catch (e) {
-      console.warn("[provinceMap] 销毁旧地图实例:", e.message);
-    }
-    canvasMap.value = null;
-  }
+  // (旧版销毁逻辑已合并到 loadMap 入口)
 
   const rawGeoJson = payload?.mapGeoJson;
   const mapGeoJson = rawGeoJson?.default || rawGeoJson;

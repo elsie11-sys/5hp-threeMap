@@ -1,6 +1,6 @@
 <template>
   <div class="chart-box">
-    <m-card title="调控效果" :width="cardWidth" :height="cardHeight">
+    <m-card title="调控效果" :width="cardWidth" :height="cardHeight" :fill-parent="fillParent">
       <div class="reg-wrap" v-if="current">
         <!-- 左侧:环形进度 + 学校名 -->
         <div class="reg-left">
@@ -95,10 +95,13 @@ import mCard from "@/components/mCard/index.vue"
 const props = defineProps({
   tab: { type: String, default: "vision" },
   schools: { type: Array, default: () => [] },
+  // ✅ zoom 放大时由 DashboardFrame 通过 scoped slot 传 true
+  fillParent: { type: Boolean, default: false },
 })
 
-const cardWidth = 440
-const cardHeight = 275
+// ✅ fillParent=true 时 width/height 用 100% 撑满
+const cardWidth = computed(() => props.fillParent ? "100%" : 440)
+const cardHeight = computed(() => props.fillParent ? "100%" : 275)
 
 const idx = ref(0)
 let timer = null
@@ -151,14 +154,14 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: stretch;
   gap: 10px;
-  height: calc(100% - 36px);
+  height: 100%;   /* ✅ m-card-bd-content 已经 top:36px 让出 header */
   padding: 8px 10px;
   box-sizing: border-box;
 }
 
 .reg-empty {
   display: flex; align-items: center; justify-content: center;
-  height: calc(100% - 36px);
+  height: 100%;   /* ✅ m-card-bd-content 已经 top:36px 让出 header */
   color: rgba(200, 225, 255, 0.4); font-size: 13px;
 }
 

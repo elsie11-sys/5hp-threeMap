@@ -1,6 +1,6 @@
 <template>
   <div class="chart-box">
-    <m-card :title="meta.title" :width="cardWidth" :height="cardHeight">
+    <m-card :title="meta.title" :width="cardWidth" :height="cardHeight" :fill-parent="fillParent">
       <div class="itwrap">
         <div class="it-table">
           <div class="it-row it-row-head">
@@ -61,10 +61,13 @@ import mCard from "@/components/mCard/index.vue"
 const props = defineProps({
   tab: { type: String, default: "vision" },
   school: { type: Object, default: () => ({}) },
+  // ✅ zoom 放大时由 DashboardFrame 通过 scoped slot 传 true
+  fillParent: { type: Boolean, default: false },
 })
 
-const cardWidth = 420
-const cardHeight = 275
+// ✅ fillParent=true 时 width/height 用 100% 撑满
+const cardWidth = computed(() => props.fillParent ? "100%" : 420)
+const cardHeight = computed(() => props.fillParent ? "100%" : 275)
 
 // ✅ 5 个 tab 的元数据
 const TAB_META = {
@@ -135,7 +138,7 @@ function onWheel(e) {
 .itwrap {
   display: flex;
   flex-direction: column;
-  height: calc(100% - 36px);
+  height: 100%;   /* ✅ m-card-bd-content 已经 top:36px 让出 header */
   min-height: 0;
   padding: 4px 6px 0;
 }

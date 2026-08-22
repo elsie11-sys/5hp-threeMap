@@ -17,20 +17,20 @@
     </template>
 
     <!-- ✅ 县区级:左下"调控效果"按当前县区学校轮番展示 -->
-    <template #leftBot>
-      <RegulationEffectChart :schools="districtSchools" />
+    <template #leftBot="{ fillParent }">
+      <RegulationEffectChart :schools="districtSchools" :fill-parent="fillParent" />
     </template>
     <!-- ✅ 县区级:右上"试点学校调控前后对比"按当前县区学校统计 -->
-    <template #rightTop>
-      <RegulationCompareChart :schools="districtSchools" />
+    <template #rightTop="{ fillParent }">
+      <RegulationCompareChart :schools="districtSchools" :fill-parent="fillParent" />
     </template>
     <!-- ✅ 县区级:左中"区域近视率"数据同步为当前县区学校 -->
-    <template #leftMid>
-      <RegionalMyopiaRate :data="districtRateData" :title="`${district?.name || '县区'}近视率`" />
+    <template #leftMid="{ fillParent }">
+      <RegionalMyopiaRate :data="districtRateData" :title="`${district?.name || '县区'}近视率`" :fill-parent="fillParent" />
     </template>
     <!-- ✅ 县区级:右中"视力数据列表"数据同步为当前县区学生 -->
-    <template #rightMid>
-      <VisionDataList :data="districtStudents" :title="`${district?.name || '县区'}学生视力`" />
+    <template #rightMid="{ fillParent }">
+      <VisionDataList :data="districtStudents" :title="`${district?.name || '县区'}学生视力`" :fill-parent="fillParent" />
     </template>
   </DashboardFrame>
 </template>

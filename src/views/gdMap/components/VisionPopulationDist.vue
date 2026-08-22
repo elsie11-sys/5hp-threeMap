@@ -1,6 +1,6 @@
 <template>
   <div class="chart-box">
-    <m-card :title="current.title" :width="cardWidth" :height="cardHeight">
+    <m-card :fill-parent="fillParent" :title="current.title" :width="cardWidth" :height="cardHeight">
       <div class="pie-chat-wrap">
         <!-- 饼图区域：固定占60% -->
         <div class="pie-chat">
@@ -64,11 +64,11 @@ import mCountTo from "@/components/mCountTo/index.js"
 
 const props = defineProps({
   tab: { type: String, default: "vision" },
+  fillParent: { type: Boolean, default: false },
 })
 
-const cardWidth = 420
-const cardHeight = 275
-
+const cardWidth = computed(() => props.fillParent ? "100%" : 420)
+const cardHeight = computed(() => props.fillParent ? "100%" : 275)
 const pie = ref(null)
 
 // ✅ 5 个 tab 对应的饼图数据

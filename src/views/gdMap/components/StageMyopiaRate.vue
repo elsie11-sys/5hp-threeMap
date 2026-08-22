@@ -1,6 +1,6 @@
 <template>
   <div class="chart-box">
-    <m-card :title="current.title" :width="cardWidth" :height="cardHeight">
+    <m-card :fill-parent="fillParent" :title="current.title" :width="cardWidth" :height="cardHeight">
       <v-chart ref="vChart" :option="option" :autoresize="true" class="echart" />
     </m-card>
   </div>
@@ -14,10 +14,11 @@ import VChart from "vue-echarts";
 
 const props = defineProps({
   tab: { type: String, default: "vision" },
+  fillParent: { type: Boolean, default: false },
 });
 
-const cardWidth = 420;
-const cardHeight = 275;
+const cardWidth = computed(() => props.fillParent ? "100%" : 420)
+const cardHeight = computed(() => props.fillParent ? "100%" : 275)
 
 const stages = ["小学", "初中", "高中"];
 

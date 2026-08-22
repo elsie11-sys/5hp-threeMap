@@ -30,12 +30,15 @@
               v-model:value="filters.province"
               placeholder="请选择省份"
               allow-clear
+              show-search
+              :filter-option="filterSelectOption"
               :loading="loading.province"
               class="filter-select"
               popup-class-name="dark-dropdown-panel"
+              v-select-title="selectedProvinceLabel"
               @change="onProvinceChange"
             >
-              <a-select-option v-for="item in options.province" :key="item.code" :value="item.code">
+              <a-select-option v-for="item in options.province" :key="item.code" :value="item.code" :title="item.name">
                 {{ item.name }}
               </a-select-option>
             </a-select>
@@ -45,13 +48,16 @@
               v-model:value="filters.city"
               placeholder="请选择城市"
               allow-clear
+              show-search
+              :filter-option="filterSelectOption"
               :loading="loading.city"
               :disabled="!filters.province"
               class="filter-select"
               popup-class-name="dark-dropdown-panel"
+              v-select-title="selectedCityLabel"
               @change="onCityChange"
             >
-              <a-select-option v-for="item in options.city" :key="item.code" :value="item.code">
+              <a-select-option v-for="item in options.city" :key="item.code" :value="item.code" :title="item.name">
                 {{ item.name }}
               </a-select-option>
             </a-select>
@@ -61,13 +67,16 @@
               v-model:value="filters.district"
               placeholder="请选择区县"
               allow-clear
+              show-search
+              :filter-option="filterSelectOption"
               :loading="loading.district"
               :disabled="!filters.city"
               class="filter-select"
               popup-class-name="dark-dropdown-panel"
+              v-select-title="selectedDistrictLabel"
               @change="onDistrictChange"
             >
-              <a-select-option v-for="item in options.district" :key="item.code" :value="item.code">
+              <a-select-option v-for="item in options.district" :key="item.code" :value="item.code" :title="item.name">
                 {{ item.name }}
               </a-select-option>
             </a-select>
@@ -78,13 +87,14 @@
               placeholder="请选择学校"
               allow-clear
               show-search
-              :filter-option="filterSchoolOption"
+              :filter-option="filterSelectOption"
               :loading="loading.school"
               :disabled="!filters.district"
               class="filter-select"
               popup-class-name="dark-dropdown-panel"
+              v-select-title="selectedSchoolLabel"
             >
-              <a-select-option v-for="item in options.school" :key="item.id" :value="item.id">
+              <a-select-option v-for="item in options.school" :key="item.id" :value="item.id" :title="item.name">
                 {{ item.name }}
               </a-select-option>
             </a-select>
@@ -114,20 +124,62 @@
       <!-- ✅ 左侧图表 (3 个，flex 均分) -->
       <div class="left-wrap">
         <div class="left-wrap-3d">
-          <MyopiaTrendChart :tab="activeTab"></MyopiaTrendChart>
-          <RegionalMyopiaRate :tab="activeTab"></RegionalMyopiaRate>
-          <VisionPopulationDist :tab="activeTab"></VisionPopulationDist>
+          <div
+            v-for="slot in leftSlots"
+            :key="slot.key"
+            class="slot-cell"
+            :class="{ 'is-hovered': hoveredSlot === slot.key, 'is-dimmed': hoveredSlot && hoveredSlot !== slot.key }"
+            @mouseenter="hoveredSlot = slot.key"
+          >
+            <div v-show="hoveredSlot !== slot.key" class="slot-cell-inner">
+              <component :is="slot.comp" :tab="activeTab" />
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- ✅ 右侧图表 (3 个，flex 均分，与左侧对称) -->
       <div class="right-wrap">
         <div class="right-wrap-3d">
-          <StageMyopiaRate :tab="activeTab"></StageMyopiaRate>
-          <VisionDataList :tab="activeTab"></VisionDataList>
-          <SchoolStyleShowcase></SchoolStyleShowcase>
+          <div
+            v-for="slot in rightSlots"
+            :key="slot.key"
+            class="slot-cell"
+            :class="{ 'is-hovered': hoveredSlot === slot.key, 'is-dimmed': hoveredSlot && hoveredSlot !== slot.key }"
+            @mouseenter="hoveredSlot = slot.key"
+          >
+            <div v-show="hoveredSlot !== slot.key" class="slot-cell-inner">
+              <component :is="slot.comp" :tab="activeTab" />
+            </div>
+          </div>
         </div>
       </div>
+
+      <!-- ✅ Hover-放大浮层：Teleport 到 body，避开 autofit scale 裁剪 -->
+      <Teleport to="body">
+        <Transition name="zoom">
+          <div
+            v-if="hoveredSlot"
+            class="zoom-overlay"
+            @click.self="closeZoomNow"
+          >
+            <div
+              class="zoom-card"
+              @click.stop
+              @mouseenter="cancelZoomClose"
+              @mouseleave="scheduleZoomClose"
+            >
+              <div class="zoom-card-head">
+                <span class="zoom-card-title">{{ hoveredTitle }}</span>
+                <span class="zoom-card-hint">移出放大区自动关闭 · 点击空白处立即关闭</span>
+              </div>
+              <div class="zoom-card-body">
+                <component :is="hoveredComponent" :tab="activeTab" fill-parent />
+              </div>
+            </div>
+          </div>
+        </Transition>
+      </Teleport>
 
       <!-- 底部托盘 -->
       <div class="bottom-tray">
@@ -185,6 +237,12 @@ import mHeader from "@/components/mHeader/index.vue";
 import mCountCard from "@/components/mCountCard/index.vue";
 import mRadar from "@/components/mRadar/index.vue";
 import mSvglineAnimation from "@/components/mSvglineAnimation/index.vue";
+
+// ✅ 复用 regionData 里全国 31 省 / 4 直辖市 / 港澳台 的完整省→市→区→校 4 级数据
+import {
+  PROVINCES, GUANGDONG_CITIES, PROVINCE_CITIES, CITY_DISTRICTS, DISTRICT_SCHOOLS,
+  buildRegionStats, getProvinceByCode,
+} from "./map/regionData";
 
 // ✅ 引入视力健康类图表（左右各 3 个）
 import MyopiaTrendChart from "./components/MyopiaTrendChart.vue";
@@ -277,6 +335,52 @@ const options = reactive({ province: [], city: [], district: [], school: [] });
 const loading = reactive({ province: false, city: false, district: false, school: false });
 const searchLoading = ref(false);
 
+// ✅ 给 v-select-title 用的"当前选中的 option 文字" — 鼠标悬停看完整名
+const selectedProvinceLabel = computed(() => findOptionLabel(options.province, filters.province))
+const selectedCityLabel     = computed(() => findOptionLabel(options.city, filters.city))
+const selectedDistrictLabel = computed(() => findOptionLabel(options.district, filters.district))
+const selectedSchoolLabel   = computed(() => findOptionLabel(options.school, filters.school))
+function findOptionLabel(list, code) {
+  if (!code || !Array.isArray(list)) return ""
+  const hit = list.find((x) => x?.code === code || x?.id === code)
+  return hit?.name || ""
+}
+
+// ✅ Hover-放大:6 个槽位的元数据(名称 + 组件引用)
+const leftSlots = [
+  { key: "leftTop",  label: "各教育阶段近视率对比趋势", comp: MyopiaTrendChart },
+  { key: "leftMid",  label: "区域近视率",                comp: RegionalMyopiaRate },
+  { key: "leftBot",  label: "视力人群分档",              comp: VisionPopulationDist },
+]
+const rightSlots = [
+  { key: "rightTop", label: "各教育阶段近视率",          comp: StageMyopiaRate },
+  { key: "rightMid", label: "视力数据列表",              comp: VisionDataList },
+  { key: "rightBot", label: "驻校风采展示",              comp: SchoolStyleShowcase },
+]
+const hoveredSlot = ref(null)
+const hoveredComponent = computed(() => {
+  if (!hoveredSlot.value) return null
+  return [...leftSlots, ...rightSlots].find((s) => s.key === hoveredSlot.value)?.comp || null
+})
+const hoveredTitle = computed(() => {
+  if (!hoveredSlot.value) return ""
+  return [...leftSlots, ...rightSlots].find((s) => s.key === hoveredSlot.value)?.label || ""
+})
+
+// ✅ 延迟关闭定时器(解决 fixed 浮层抢 pointer 引发的频闪)
+let zoomCloseTimer = null
+function scheduleZoomClose() {
+  clearTimeout(zoomCloseTimer)
+  zoomCloseTimer = setTimeout(() => { hoveredSlot.value = null; zoomCloseTimer = null }, 200)
+}
+function cancelZoomClose() {
+  if (zoomCloseTimer) { clearTimeout(zoomCloseTimer); zoomCloseTimer = null }
+}
+function closeZoomNow() {
+  cancelZoomClose()
+  hoveredSlot.value = null
+}
+
 const ALL_PROVINCES = [
   { code: "110000", name: "北京市" }, { code: "120000", name: "天津市" },
   { code: "130000", name: "河北省" }, { code: "140000", name: "山西省" },
@@ -301,18 +405,82 @@ const PROVINCE_NAME_TO_CODE = Object.fromEntries(
   ALL_PROVINCES.map((p) => [p.name, p.code])
 );
 
-async function fetchProvinces() { return ALL_PROVINCES; }
+async function fetchProvinces() {
+  return ALL_PROVINCES.map((p) => ({
+    code: p.code,
+    name: p.name,
+  }))
+}
+
+// ✅ 城市下拉：复用 regionData 里的真实数据（全国 31 省 4 直辖市都有市级数据）
 async function fetchCities(code) {
-  const map = { "440000": [{ code: "440100", name: "广州市" }, { code: "440300", name: "深圳市" }], "110000": [{ code: "110100", name: "北京市" }] };
-  return map[code] || [];
+  if (!code) return []
+  // 1) 广东省 21 市
+  if (code === "440000") {
+    return GUANGDONG_CITIES.map((c) => ({ code: c.code, name: c.name }))
+  }
+  // 2) PROVINCE_CITIES(山东/河南/江苏等静态数据)
+  const local = PROVINCE_CITIES?.[code]
+  if (local?.length) {
+    return local.map((c) => ({ code: c.code, name: c.name }))
+  }
+  // 3) 兜底:用省级 GeoJSON 加载 + 动态提取(理论上 regionData 都已覆盖,这里是最后的保险)
+  try {
+    const { loadDistrictGeo } = await import("./map/geoLoader")
+    const fullGj = await loadDistrictGeo(code)
+    if (fullGj?.features?.length) {
+      return fullGj.features.map((f) => ({
+        code: String(f.properties?.adcode ?? ""),
+        name: f.properties?.name ?? "",
+      }))
+    }
+  } catch (e) {
+    console.warn("[gdMap] fetchCities fallback 拉取失败:", e?.message)
+  }
+  return []
 }
+
+// ✅ 区县下拉:复用 CITY_DISTRICTS
 async function fetchDistricts(code) {
-  const map = { "440100": [{ code: "440103", name: "荔湾区" }, { code: "440106", name: "天河区" }] };
-  return map[code] || [];
+  if (!code) return []
+  // 广东省/广州市
+  if (code === "440100") {
+    const { GUANGZHOU_DISTRICTS } = await import("./map/regionData")
+    return GUANGZHOU_DISTRICTS.map((d) => ({ code: d.code, name: d.name }))
+  }
+  const local = CITY_DISTRICTS?.[code]
+  if (local?.length) {
+    return local.map((d) => ({ code: d.code, name: d.name }))
+  }
+  // 兜底:datav
+  try {
+    const { loadDistrictGeo } = await import("./map/geoLoader")
+    const fullGj = await loadDistrictGeo(code)
+    if (fullGj?.features?.length) {
+      return fullGj.features.map((f) => ({
+        code: String(f.properties?.adcode ?? ""),
+        name: f.properties?.name ?? "",
+      }))
+    }
+  } catch (e) {
+    console.warn("[gdMap] fetchDistricts fallback 拉取失败:", e?.message)
+  }
+  return []
 }
+
+// ✅ 学校下拉:复用 DISTRICT_SCHOOLS
 async function fetchSchools(code) {
-  const map = { "440106": [{ id: "s1", name: "天河中学" }, { id: "s2", name: "华南师大附中" }] };
-  return map[code] || [];
+  if (!code) return []
+  const local = DISTRICT_SCHOOLS?.[code]
+  if (local?.length) {
+    return local.map((s) => ({ id: s.id, name: s.name }))
+  }
+  // 占位:基于 districtCode 生成稳定 id
+  return [
+    { id: `${code}01`, name: `${code}第一中学` },
+    { id: `${code}02`, name: `${code}实验小学` },
+    { id: `${code}03`, name: `${code}外国语学校` },
+  ]
 }
 
 async function loadProvinces() {
@@ -340,13 +508,116 @@ async function onDistrictChange(val) {
   if (val) { loading.school = true; try { options.school = await fetchSchools(val); } finally { loading.school = false; } }
 }
 
-function filterSchoolOption(input, option) {
-  return option.children?.()?.[0]?.children?.toLowerCase?.().includes(input.toLowerCase());
+// ✅ 通用下拉模糊过滤 — 同时支持纯文字 children 和 VNode 数组 children
+//    匹配规则: input 命中 option 标题(name/拼音首字母/中文)
+function filterSelectOption(input, option) {
+  if (!input) return true
+  const needle = String(input).toLowerCase().trim()
+  if (!needle) return true
+  // 1) 优先用 title 属性(我们给每个 option 都加了 :title)
+  if (option.title) {
+    return String(option.title).toLowerCase().includes(needle)
+  }
+  // 2) 兜底:从 children VNode 树里抠文字
+  try {
+    const collect = (node) => {
+      if (node == null || node === false) return ""
+      if (typeof node === "string" || typeof node === "number") return String(node)
+      if (Array.isArray(node)) return node.map(collect).join("")
+      if (typeof node === "object") {
+        if (typeof node.children === "string") return node.children
+        if (node.children) return collect(node.children)
+      }
+      return ""
+    }
+    const text = collect(option.children)
+    return text.toLowerCase().includes(needle)
+  } catch (e) {
+    return true
+  }
 }
 
 async function handleSearch() {
   searchLoading.value = true;
-  try { console.log("查询参数:", JSON.parse(JSON.stringify(filters))); } finally { searchLoading.value = false; }
+  try {
+    // ✅ 1) 把筛选条件广播给地图 + 图表组件
+    emitter.$emit("mapFocusProvince", filters.province || null);
+    emitter.$emit("dashboard-filter-apply", { ...filters });
+
+    // ✅ 2) 按筛选更新统计卡(前 2 张基础 + 第 3 张按 tab 切)
+    //    优先级: school > district > city > province > 全国
+    const focusRegion = resolveFocusRegion();
+    if (focusRegion) {
+      const built = buildRegionStats(focusRegion.code, focusRegion.name);
+      state.baseStats = built.baseStats;
+      state.focusStats = built.focusStats;
+    } else {
+      // 恢复全国默认
+      state.baseStats = [
+        { icon: "school",  zh: "全国中小学校总量",     en: "Total Primary &\nSecondary Schools",   value: 22, unit: "万所", decimals: 0 },
+        { icon: "students", zh: "全国中小学生人数",     en: "Total Primary &\nSecondary Students", value: 2,  unit: "亿人", decimals: 0 },
+      ];
+      state.focusStats = {
+        vision: { icon: "myopia", zh: "全国近视率",            en: "National Myopia Rate",             value: 54, unit: "%", decimals: 0 },
+        oral:   { icon: "tooth",  zh: "全国龋齿率",            en: "National Caries Rate",             value: 18, unit: "%", decimals: 0 },
+        mental: { icon: "heart",  zh: "全国心理问题检出率",     en: "National Mental Health Rate",      value: 17, unit: "%", decimals: 0 },
+        weight: { icon: "scale",  zh: "全国超重肥胖率",         en: "National Overweight Rate",         value: 19, unit: "%", decimals: 0 },
+        spine:  { icon: "spine",  zh: "全国脊柱弯曲异常率",     en: "National Spinal Abnormality Rate", value: 9,  unit: "%", decimals: 0 },
+      };
+    }
+
+    // ✅ 3) 选到 city / district / school 时,下钻到对应看板(和 DashboardFrame 行为一致)
+    if (filters.school) {
+      router.push(`/school/${filters.province}/${filters.city}/${filters.district}/${filters.school}`)
+      return
+    }
+    if (filters.district) {
+      router.push(`/district/${filters.province}/${filters.city}/${filters.district}`)
+      return
+    }
+    if (filters.city) {
+      router.push(`/city/${filters.province}/${filters.city}`)
+      return
+    }
+    // ✅ 只选了省份(没下钻):保留在全国,统计卡已按省份更新,地图通过 mapFocusProvince 聚焦
+  } finally {
+    searchLoading.value = false;
+  }
+}
+
+/**
+ * ✅ 把当前筛选值解析成 buildRegionStats 用的 (code, name)
+ *    优先级: school > district > city > province
+ *    school 时按学校名生成稳定 code(因 DISTRICT_SCHOOLS 已含 id,这里返回 districtCode + schoolName)
+ */
+function resolveFocusRegion() {
+  const { province, city, district, school } = filters
+  if (school) {
+    const d = (CITY_DISTRICTS?.[city] || []).find((x) => x.code === district)
+    return { code: `${district}-${school}`, name: school || d?.name || "学校" }
+  }
+  if (district) {
+    const d = (CITY_DISTRICTS?.[city] || []).find((x) => x.code === district)
+    return { code: district, name: d?.name || district }
+  }
+  if (city) {
+    // 城市名:从 GUANGDONG_CITIES / PROVINCE_CITIES / CITY_DISTRICTS 父类查
+    const g = GUANGDONG_CITIES.find((x) => x.code === city)
+    if (g) return { code: city, name: g.name }
+    for (const list of Object.values(PROVINCE_CITIES || {})) {
+      const hit = list.find((x) => x.code === city)
+      if (hit) return { code: city, name: hit.name }
+    }
+    if (CITY_DISTRICTS?.[city]) {
+      return { code: city, name: `${city.slice(0, 4)}市` }
+    }
+    return { code: city, name: city }
+  }
+  if (province) {
+    const p = getProvinceByCode(province)
+    return { code: province, name: p?.name || province }
+  }
+  return null
 }
 
 function handleReset() {
@@ -411,6 +682,7 @@ onBeforeUnmount(() => {
   emitter.$off("mapPlayComplete", handleMapPlayComplete);
   emitter.$off("map-province-click", handleMapProvinceClick);
   if (timeTimer) clearInterval(timeTimer);
+  if (zoomCloseTimer) clearTimeout(zoomCloseTimer);
 });
 
 function initAssets(onLoadCallback) {
@@ -596,6 +868,11 @@ $theme-hover-bg: rgba(48, 220, 255, 0.18);
     line-height: 34px !important;
     color: $theme-highlight !important;
     font-weight: 500;
+    /* ✅ 选中文字过长时单行省略 + 浏览器原生 title 提示全名 */
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .ant-select-selection-placeholder {
@@ -634,6 +911,15 @@ html body .dark-dropdown-panel.ant-select-dropdown {
 html body .dark-dropdown-panel .ant-select-item {
   color: $theme-text-sub !important;
   background: transparent !important;
+  /* ✅ 下拉项文字过长时单行省略 + 浏览器原生 title 提示全名 */
+  .ant-select-item-option-content {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
   border-radius: 4px !important;
   padding: 8px 12px !important;
   font-size: 14px !important;
@@ -880,5 +1166,98 @@ html body .dark-dropdown-panel.ant-select-dropdown {
     background: linear-gradient(90deg, transparent, $theme-highlight, transparent);
     opacity: 0.5;
   }
+}
+
+/* ==========================================
+   🔍 Hover-放大浮层样式（Teleport to body,需全局作用域）
+   ========================================== */
+.zoom-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 10, 30, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: zoomFadeIn 0.25s ease-out;
+}
+.zoom-card {
+  width: min(1200px, 78vw);
+  height: min(720px, 78vh);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, rgba(8, 30, 60, 0.92), rgba(4, 16, 40, 0.96));
+  border: 1px solid rgba(48, 220, 255, 0.45);
+  border-radius: 8px;
+  box-shadow:
+    0 0 40px rgba(48, 220, 255, 0.35),
+    inset 0 0 30px rgba(48, 220, 255, 0.08);
+  overflow: hidden;
+  animation: zoomScaleIn 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.zoom-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  border-bottom: 1px solid rgba(48, 220, 255, 0.25);
+  background: linear-gradient(90deg, rgba(48, 220, 255, 0.08), transparent);
+  flex-shrink: 0;
+}
+.zoom-card-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #e6f7ff;
+  letter-spacing: 1.5px;
+  text-shadow: 0 0 6px rgba(48, 220, 255, 0.6);
+}
+.zoom-card-hint {
+  font-size: 12px;
+  color: rgba(200, 225, 255, 0.55);
+  letter-spacing: 0.5px;
+}
+.zoom-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 18px 16px;
+  overflow: hidden;
+  /* ✅ 不再 display:flex — 让 m-card 走文档流,height:100% 才能正常撑满 */
+}
+.zoom-card-body > * {
+  width: 100%;
+  height: 100%;
+  max-width: 100% !important;
+  max-height: 100% !important;
+}
+@keyframes zoomFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes zoomScaleIn {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: scale(1); }
+}
+.zoom-enter-active, .zoom-leave-active { transition: opacity 0.25s ease; }
+.zoom-enter-from, .zoom-leave-to { opacity: 0; }
+
+.slot-cell {
+  position: relative;
+  transition: opacity 0.3s ease, filter 0.3s ease, transform 0.3s ease;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.slot-cell.is-dimmed {
+  opacity: 0.18;
+  filter: blur(1px);
+  pointer-events: none;
+}
+.slot-cell.is-hovered {
+  z-index: 5;
+  box-shadow: 0 0 24px rgba(48, 220, 255, 0.45);
+  border-radius: 4px;
 }
 </style>

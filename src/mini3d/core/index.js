@@ -47,6 +47,9 @@ export class Mini3d extends EventEmitter {
   }
   /**
    * 销毁
+   * ✅ 注意:canvas 节点由 Vue/外部模板管理,destroy 不应摘除 canvas DOM
+   *    (原版 removeChild 会让"同 component 实例、跨路由 loadMap"时找不到 canvas,
+   *    触发 [provinceMap] 未找到 canvas#canvasMap 元素 错误)
    */
   destroy() {
     this.sizes.destroy();
@@ -55,15 +58,25 @@ export class Mini3d extends EventEmitter {
     this.renderer.destroy();
     this.scene.traverse((child) => {
       if (child instanceof Mesh) {
-        child.geometry.dispose();
-        for (const key in child.material) {
-          const value = child.material[key];
-          if (value && typeof value.dispose === "function") {
-            value.dispose();
-          }
+        if (child.geometry && typeof child.geometry.dispose === "function") {
+          child.geometry.dispose();
         }
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach((mat) => {
+          if (!mat) return;
+          for (const key in mat) {
+            const value = mat[key];
+            if (value && typeof value.dispose === "function") {
+              try { value.dispose(); } catch (e) {}
+            }
+          }
+          if (typeof mat.dispose === "function") {
+            try { mat.dispose(); } catch (e) {}
+          }
+        });
       }
     });
-    this.canvas.parentNode.removeChild(this.canvas);
+    this.scene.clear();
+    // ✅ 不再 removeChild(canvas) — canvas 由 Vue 模板管理,跨路由 loadMap 复用
   }
 }

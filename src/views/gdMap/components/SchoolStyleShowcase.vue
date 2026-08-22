@@ -142,6 +142,10 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import mCard from "@/components/mCard/index.vue";
 
+const props = defineProps({
+  fillParent: { type: Boolean, default: false },
+});
+
 // 视频源列表（已验证国内可访问）
 const videoSources = [
   {
@@ -169,8 +173,8 @@ const animationSources = [
   { label: "成长之路", type: 'growth' },
 ];
 
-const cardWidth = 420;
-const cardHeight = 275;
+const cardWidth = computed(() => props.fillParent ? "100%" : 420)
+const cardHeight = computed(() => props.fillParent ? "100%" : 275)
 
 // 展示模式：'video' | 'animation'
 const displayMode = ref('video');

@@ -1,6 +1,6 @@
 <template>
   <div class="chart-box">
-    <m-card :title="meta.title" :width="cardWidth" :height="cardHeight">
+    <m-card :title="meta.title" :width="cardWidth" :height="cardHeight" :fill-parent="fillParent">
       <v-chart ref="vChart" :option="option" :autoresize="true" />
     </m-card>
   </div>
@@ -15,10 +15,13 @@ import * as echarts from "echarts"
 const props = defineProps({
   tab: { type: String, default: "vision" },
   school: { type: Object, default: () => ({}) },
+  // ✅ zoom 放大时由 DashboardFrame 通过 scoped slot 传 true
+  fillParent: { type: Boolean, default: false },
 })
 
-const cardWidth = 420
-const cardHeight = 275
+// ✅ fillParent=true 时 width/height 用 100% 撑满
+const cardWidth = computed(() => props.fillParent ? "100%" : 420)
+const cardHeight = computed(() => props.fillParent ? "100%" : 275)
 
 // ✅ 5 个 tab 的元数据(单位/标题/颜色/范围)
 const TAB_META = {

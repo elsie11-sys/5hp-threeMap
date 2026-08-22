@@ -1,6 +1,6 @@
 <template>
   <div class="chart-box">
-    <m-card :title="meta.title" :width="cardWidth" :height="cardHeight">
+    <m-card :title="cardTitle" :width="cardWidth" :height="cardHeight" :fill-parent="fillParent">
       <div class="ssc-body">
         <!-- ✅ 左卡:率值 → 环形仪表 + 同比 -->
         <div class="ssc-card">
@@ -85,10 +85,13 @@ import mCard from "@/components/mCard/index.vue"
 const props = defineProps({
   tab: { type: String, default: "vision" },
   school: { type: Object, default: () => ({}) },
+  // ✅ zoom 放大时由 DashboardFrame 通过 scoped slot 传 true
+  fillParent: { type: Boolean, default: false },
 })
 
-const cardWidth = 420
-const cardHeight = 310  /* 适度增加高度,给仪表/折线图/条形图更多空间 */
+// ✅ fillParent=true 时 width/height 用 100% 撑满
+const cardWidth = computed(() => props.fillParent ? "100%" : 420)
+const cardHeight = computed(() => props.fillParent ? "100%" : 310)
 
 // ✅ 5 个 tab 的元数据(保留原配置,新增主题色)
 const TAB_META = {
@@ -129,6 +132,16 @@ const TAB_META = {
   },
 }
 const meta = computed(() => TAB_META[props.tab] || TAB_META.vision)
+
+// ✅ 标题:用当前学校名替换写死的"实验中学" — 切学校时标题实时更新
+const cardTitle = computed(() => {
+  const name = props.school?.name || "本校"
+  // 去掉后缀让标题更顺口(例:"寒亭区实验小学(主校区)" → "寒亭区实验小学")
+  const short = name.replace(/（[^）]*）|\([^)]*\)/g, "").trim() || name
+  // TAB_META.title 形如 "实验中学数据统计" / "实验中学心理健康数据"
+  //    把"实验中学"替换为当前学校短名
+  return meta.value.title.replace(/实验中学/g, short)
+})
 
 // ✅ 基于 school id + tab 派生稳定数据(保留原逻辑,追加 30 天序列)
 const stats = computed(() => {
@@ -245,7 +258,7 @@ onBeforeUnmount(() => {
   grid-template-rows: 1fr auto;
   gap: 10px;
   padding: 8px 10px 10px;   /* 适度增加 padding,视觉更舒展 */
-  flex: 1 1 auto;
+  height: 100%;             /* ✅ m-card-bd-content 已经 top:36px 让出 header,撑满内容区 */
   min-height: 0;
   box-sizing: border-box;
 }

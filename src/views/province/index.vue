@@ -235,10 +235,25 @@ function onMapPlayComplete() {
 }
 
 // ✅ 筛选条件变化：按新值跳转到对应页面
+//    优先级: school > district > city > province
+//    DashboardFrame 已通过 :disabled 保证 district 必须先选 city,school 必须先选 district
 function onFilterChange(filters) {
-  // 当前已是省级，省份被 disabled，无需处理
+  if (filters.school) {
+    // 一定存在 city 和 district(DashboardFrame 级联锁定)
+    router.push(`/school/${provinceCode.value}/${filters.city}/${filters.district}/${filters.school}`)
+    return
+  }
+  if (filters.district) {
+    router.push(`/district/${provinceCode.value}/${filters.city}/${filters.district}`)
+    return
+  }
   if (filters.city) {
     router.push(`/city/${provinceCode.value}/${filters.city}`)
+    return
+  }
+  if (filters.province && filters.province !== provinceCode.value) {
+    // 省份下拉在省级看板默认 disabled,这里做兜底
+    router.push(`/province/${filters.province}`)
   }
 }
 function onSearch(filters) {

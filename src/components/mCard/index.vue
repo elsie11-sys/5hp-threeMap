@@ -2,16 +2,16 @@
   <div class="m-card" :style="calcWidthHeightStyle">
     <div class="m-card-hd">
       <div class="m-card-hd-bg">
-        <svg :width="width" height="36" :viewBox="`0 0 ${width} 36`" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg :width="width" height="36" :viewBox="`0 0 ${numericWidth} 36`" fill="none" xmlns="http://www.w3.org/2000/svg">
           <g :clip-path="`url(#clip0_70_69244${componentsUID})`">
             <rect y="34.5" :width="width" height="1" fill="url(#paint0_linear_70_69244)" />
             <mask :id="`path-2-inside-1_70_69244${componentsUID}`" fill="white">
-              <path fill-rule="evenodd" clip-rule="evenodd" :d="`M10 0.5H165L175 10.5H${width}V34.5H0V10.5L10 0.5Z`" />
+              <path fill-rule="evenodd" clip-rule="evenodd" :d="`M10 0.5H165L175 10.5H${numericWidth}V34.5H0V10.5L10 0.5Z`" />
             </mask>
             <path
               fill-rule="evenodd"
               clip-rule="evenodd"
-              :d="`M10 0.5H165L175 10.5H${width}V34.5H0V10.5L10 0.5Z`"
+              :d="`M10 0.5H165L175 10.5H${numericWidth}V34.5H0V10.5L10 0.5Z`"
               :fill="`url(#paint1_linear_70_69244${componentsUID})`"
             />
             <path
@@ -252,7 +252,7 @@
         <svg
           :width="width"
           :height="height"
-          :viewBox="`0 0 ${width} ${height}`"
+          :viewBox="`0 0 ${numericWidth} ${numericHeight}`"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
@@ -290,19 +290,28 @@ import { computed, ref, getCurrentInstance, onMounted } from "vue"
 
 const props = defineProps({
   width: {
-    type: Number,
+    type: [Number, String],
     default: 398,
   },
   height: {
-    type: Number,
+    type: [Number, String],
     default: 200,
+  },
+  // ✅ 透传给子组件 chart,让 chart 也填满父容器
+  fillParent: {
+    type: Boolean,
+    default: false,
   },
   title: {
     type: String,
     default: "标题",
   },
 })
-// 唯一id
+// ✅ 兜底:width/height 是字符串(如 "100%")时,viewBox 等需要数字的位置用 numeric* 兜底
+const numericWidth = computed(() => typeof props.width === "number" ? props.width : 420)
+const numericHeight = computed(() => typeof props.height === "number" ? props.height : 200)
+
+
 const componentsUID = ref(1)
 // svg的路径计算
 const titleStorke = computed(() => {
@@ -322,16 +331,16 @@ const titleStorke = computed(() => {
   L174.586 11.5
   H175
   V10.5Z
-  M${width} 10.5
-  H${width + 1}
+  M${numericWidth} 10.5
+  H${numericWidth + 1}
   V9.5
-  H${width}
+  H${numericWidth}
   V10.5Z
-  M${width} 34.5
+  M${numericWidth} 34.5
   V35.5
-  H${width + 1}
+  H${numericWidth + 1}
   V34.5
-  H${width}Z
+  H${numericWidth}Z
   M0 34.5
   H-1
   V35.5
@@ -352,18 +361,18 @@ const titleStorke = computed(() => {
   L164.293 1.20711
   L174.293 11.2071
   L175.707 9.79289Z
-  M${width} 9.5
+  M${numericWidth} 9.5
   H175
   V11.5
-  H${width}
+  H${numericWidth}
   V9.5Z
-  M${width + 1} 34.5
+  M${numericWidth + 1} 34.5
   V10.5
   H397
   V34.5
-  H${width + 1}Z
+  H${numericWidth + 1}Z
   M0 35.5
-  H${width}
+  H${numericWidth}
   V33.5
   H0
   V35.5Z
@@ -381,8 +390,8 @@ const titleStorke = computed(() => {
 // bd的路径
 const bdPath = computed(() => {
   const minHeight = 156
-  let diff = props.height - minHeight
-  let width = props.width
+  let diff = numericHeight.value - minHeight
+  let width = numericWidth.value
   // if (diff < minHeight) diff = 0
   return `M3.485 ${46.0565 + diff / 2}
   V${45.8735 + diff / 2}
@@ -406,7 +415,10 @@ const bdPath = computed(() => {
 })
 
 const calcWidthHeightStyle = computed(() => {
-  return `width:${props.width}px;height:${props.height}px;`
+  // ✅ 兼容 number/字符串("100%"/"50vw" 等)
+  const w = typeof props.width === "number" ? `${props.width}px` : props.width
+  const h = typeof props.height === "number" ? `${props.height}px` : props.height
+  return `width:${w};height:${h};`
 })
 onMounted(() => {
   componentsUID.value = "__" + getCurrentInstance().uid
@@ -465,9 +477,7 @@ onMounted(() => {
   }
   &-bd {
     position: absolute;
-    left: 0;
-    top: 0;
-
+    inset: 0;   /* ✅ 撑满 m-card 自身（之前只有 left:0; top:0，right/bottom 没设导致右下角空白） */
     z-index: 1;
 
     &-bg {

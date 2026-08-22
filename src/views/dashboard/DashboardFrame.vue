@@ -31,13 +31,16 @@
               v-model:value="localFilters.province"
               placeholder="请选择省份"
               allow-clear
+              show-search
+              :filter-option="filterSelectOption"
               :loading="loading.province"
               class="filter-select"
               popup-class-name="dark-dropdown-panel"
               :disabled="disableProvince"
+              v-select-title="selectedProvinceLabel"
               @change="onProvinceChange"
             >
-              <a-select-option v-for="item in options.province" :key="item.code" :value="item.code">
+              <a-select-option v-for="item in options.province" :key="item.code" :value="item.code" :title="item.name">
                 {{ item.name }}
               </a-select-option>
             </a-select>
@@ -47,13 +50,16 @@
               v-model:value="localFilters.city"
               placeholder="请选择城市"
               allow-clear
+              show-search
+              :filter-option="filterSelectOption"
               :loading="loading.city"
               :disabled="!localFilters.province"
               class="filter-select"
               popup-class-name="dark-dropdown-panel"
+              v-select-title="selectedCityLabel"
               @change="onCityChange"
             >
-              <a-select-option v-for="item in options.city" :key="item.code" :value="item.code">
+              <a-select-option v-for="item in options.city" :key="item.code" :value="item.code" :title="item.name">
                 {{ item.name }}
               </a-select-option>
             </a-select>
@@ -63,13 +69,16 @@
               v-model:value="localFilters.district"
               placeholder="请选择区县"
               allow-clear
+              show-search
+              :filter-option="filterSelectOption"
               :loading="loading.district"
               :disabled="!localFilters.city"
               class="filter-select"
               popup-class-name="dark-dropdown-panel"
+              v-select-title="selectedDistrictLabel"
               @change="onDistrictChange"
             >
-              <a-select-option v-for="item in options.district" :key="item.code" :value="item.code">
+              <a-select-option v-for="item in options.district" :key="item.code" :value="item.code" :title="item.name">
                 {{ item.name }}
               </a-select-option>
             </a-select>
@@ -80,13 +89,14 @@
               placeholder="请选择学校"
               allow-clear
               show-search
-              :filter-option="filterSchoolOption"
+              :filter-option="filterSelectOption"
               :loading="loading.school"
               :disabled="!localFilters.district"
               class="filter-select"
               popup-class-name="dark-dropdown-panel"
+              v-select-title="selectedSchoolLabel"
             >
-              <a-select-option v-for="item in options.school" :key="item.id" :value="item.id">
+              <a-select-option v-for="item in options.school" :key="item.id" :value="item.id" :title="item.name">
                 {{ item.name }}
               </a-select-option>
             </a-select>
@@ -116,20 +126,74 @@
       <!-- 左侧 -->
       <div class="left-wrap" :class="{ 'is-short': hasBottomPanel }">
         <div class="left-wrap-3d">
-          <slot name="leftTop"><MyopiaTrendChart :tab="activeTab" /></slot>
-          <slot name="leftMid"><RegionalMyopiaRate :tab="activeTab" /></slot>
-          <slot name="leftBot"><VisionPopulationDist :tab="activeTab" /></slot>
+          <div
+            v-for="slot in leftSlots"
+            :key="slot.key"
+            class="slot-cell"
+            :class="{ 'is-hovered': hoveredSlot === slot.key, 'is-dimmed': hoveredSlot && hoveredSlot !== slot.key }"
+            @mouseenter="hoveredSlot = slot.key"
+          >
+            <div v-show="hoveredSlot !== slot.key" class="slot-cell-inner">
+              <slot :name="slot.key">
+                <component :is="slot.fallback" :tab="activeTab" />
+              </slot>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- 右侧 -->
       <div class="right-wrap" :class="{ 'is-short': hasBottomPanel }">
         <div class="right-wrap-3d">
-          <slot name="rightTop"><StageMyopiaRate :tab="activeTab" /></slot>
-          <slot name="rightMid"><VisionDataList :tab="activeTab" /></slot>
-          <slot name="rightBot"><SchoolStyleShowcase /></slot>
+          <div
+            v-for="slot in rightSlots"
+            :key="slot.key"
+            class="slot-cell"
+            :class="{ 'is-hovered': hoveredSlot === slot.key, 'is-dimmed': hoveredSlot && hoveredSlot !== slot.key }"
+            @mouseenter="hoveredSlot = slot.key"
+          >
+            <div v-show="hoveredSlot !== slot.key" class="slot-cell-inner">
+              <slot :name="slot.key">
+                <component :is="slot.fallback" :tab="activeTab" />
+              </slot>
+            </div>
+          </div>
         </div>
       </div>
+
+      <!-- ✅ Hover-放大浮层：用 Teleport 渲染到 body，避开 autofit scale 的裁剪 -->
+      <Teleport to="body">
+        <Transition name="zoom">
+          <div
+            v-if="hoveredSlot"
+            class="zoom-overlay"
+            @click.self="closeZoomNow"
+          >
+            <div
+              class="zoom-card"
+              @click.stop
+              @mouseenter="cancelZoomClose"
+              @mouseleave="scheduleZoomClose"
+            >
+              <div class="zoom-card-head">
+                <span class="zoom-card-title">{{ hoveredTitle }}</span>
+                <span class="zoom-card-hint">移出放大区自动关闭 · 点击空白处立即关闭</span>
+              </div>
+              <div class="zoom-card-body">
+                <!-- ✅ 父组件传了 slot 用父组件的;没传用 fallback(撑满大屏) -->
+                <!-- ✅ 通过 scoped slot 把 fillParent 显式以 true 透传给用户自己写的 slot 组件,让它们也能填满大屏 -->
+                <slot :name="hoveredSlot" :fill-parent="true">
+                  <component
+                    :is="hoveredFallback"
+                    :tab="activeTab"
+                    :fill-parent="true"
+                  />
+                </slot>
+              </div>
+            </div>
+          </div>
+        </Transition>
+      </Teleport>
 
       <!-- ✅ 中央下方全宽槽位(学校看板放年级·班级热力矩阵;其他页面不用就不渲染) -->
       <div v-if="hasBottomPanel" class="bottom-panel">
@@ -261,6 +325,22 @@ const computedShowBackButton = computed({
   get: () => props.showBackButton || showBackButtonLocal.value,
   set: (v) => { showBackButtonLocal.value = v },
 })
+
+// ✅ Hover-放大:延迟关闭定时器
+//    鼠标移出 .zoom-card 时不立即关,给 200ms 缓冲让用户从原 slot-cell 移到浮层
+//    (解决 fixed 浮层抢 pointer events 导致原 slot-cell 触发 mouseleave 引发的频闪)
+let zoomCloseTimer = null
+function scheduleZoomClose() {
+  clearTimeout(zoomCloseTimer)
+  zoomCloseTimer = setTimeout(() => { hoveredSlot.value = null; zoomCloseTimer = null }, 200)
+}
+function cancelZoomClose() {
+  if (zoomCloseTimer) { clearTimeout(zoomCloseTimer); zoomCloseTimer = null }
+}
+function closeZoomNow() {
+  cancelZoomClose()
+  hoveredSlot.value = null
+}
 // ✅ 内部 loading 状态：默认 false（按需求不再显示加载蒙层；全国总览的 loading 在 gdMap/index.vue 独立实现）
 const internalLoading = ref(false)
 const showLoading = computed(() => props.loading || internalLoading.value)
@@ -282,6 +362,39 @@ const localFilters = reactive({
   district: props.initialFilter.district,
   school: props.initialFilter.school,
 })
+
+// ✅ Hover-放大:6 个槽位的元数据(名称 + 默认 fallback 组件)
+const leftSlots = [
+  { key: "leftTop", label: "各教育阶段近视率对比趋势", fallback: MyopiaTrendChart },
+  { key: "leftMid", label: "区域近视率", fallback: RegionalMyopiaRate },
+  { key: "leftBot", label: "视力人群分档", fallback: VisionPopulationDist },
+]
+const rightSlots = [
+  { key: "rightTop", label: "各教育阶段近视率", fallback: StageMyopiaRate },
+  { key: "rightMid", label: "视力数据列表", fallback: VisionDataList },
+  { key: "rightBot", label: "驻校风采展示", fallback: SchoolStyleShowcase },
+]
+const allSlots = computed(() => [...leftSlots, ...rightSlots])
+const hoveredSlot = ref(null)
+const hoveredTitle = computed(() => {
+  if (!hoveredSlot.value) return ""
+  return allSlots.value.find((s) => s.key === hoveredSlot.value)?.label || ""
+})
+const hoveredFallback = computed(() => {
+  if (!hoveredSlot.value) return null
+  return allSlots.value.find((s) => s.key === hoveredSlot.value)?.fallback || null
+})
+
+// ✅ 给 v-select-title 用的"当前选中的 option 文字"
+const selectedProvinceLabel = computed(() => findOptionLabel(options.province, localFilters.province))
+const selectedCityLabel     = computed(() => findOptionLabel(options.city, localFilters.city))
+const selectedDistrictLabel = computed(() => findOptionLabel(options.district, localFilters.district))
+const selectedSchoolLabel   = computed(() => findOptionLabel(options.school, localFilters.school))
+function findOptionLabel(list, code) {
+  if (!code || !Array.isArray(list)) return ""
+  const hit = list.find((x) => x?.code === code || x?.id === code)
+  return hit?.name || ""
+}
 
 const options = reactive({ province: [], city: [], district: [], school: [] })
 const loading = reactive({ province: false, city: false, district: false, school: false })
@@ -319,8 +432,33 @@ function goBackToParent() {
   router.push(props.parentRoute)
 }
 
-function filterSchoolOption(input, option) {
-  return option.children?.()?.[0]?.children?.toLowerCase?.().includes(input.toLowerCase())
+// ✅ 通用下拉模糊过滤 — 同时支持纯文字 children 和 VNode 数组 children
+//    匹配规则: input 命中 option 标题(name/拼音首字母/中文)
+function filterSelectOption(input, option) {
+  if (!input) return true
+  const needle = String(input).toLowerCase().trim()
+  if (!needle) return true
+  // 1) 优先用 title 属性(我们给每个 option 都加了 :title)
+  if (option.title) {
+    return String(option.title).toLowerCase().includes(needle)
+  }
+  // 2) 兜底:从 children VNode 树里抠文字
+  try {
+    const collect = (node) => {
+      if (node == null || node === false) return ""
+      if (typeof node === "string" || typeof node === "number") return String(node)
+      if (Array.isArray(node)) return node.map(collect).join("")
+      if (typeof node === "object") {
+        if (typeof node.children === "string") return node.children
+        if (node.children) return collect(node.children)
+      }
+      return ""
+    }
+    const text = collect(option.children)
+    return text.toLowerCase().includes(needle)
+  } catch (e) {
+    return true
+  }
 }
 
 // ✅ 加载省份列表
@@ -579,6 +717,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (timeTimer) clearInterval(timeTimer)
+  if (zoomCloseTimer) clearTimeout(zoomCloseTimer)
   onBeforeUnmountRegistrations.forEach((fn) => { try { fn() } catch (e) {} })
 })
 
@@ -775,6 +914,20 @@ $theme-hover-bg: rgba(48, 220, 255, 0.18);
     font-size: 13px;
     line-height: 32px;
     padding-right: 18px;
+    /* ✅ 选中文字过长时单行省略 + 浏览器原生 title 提示全名 */
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* ✅ 下拉弹层里的 option 文字单行省略 + title 鼠标悬停看全名 */
+  :global(.dark-dropdown-panel) .ant-select-item-option-content {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
   }
 
   /* ✅ placeholder:中等灰度 */
@@ -994,5 +1147,101 @@ $theme-hover-bg: rgba(48, 220, 255, 0.18);
 @keyframes loadIn {
   0% { opacity: 0; transform: translateY(40px); }
   100% { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================
+   🔍 Hover-放大浮层样式（Teleport to body,需全局作用域）
+   ========================================== */
+:global(.zoom-overlay) {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 10, 30, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: zoomFadeIn 0.25s ease-out;
+}
+:global(.zoom-card) {
+  width: min(1200px, 78vw);
+  height: min(720px, 78vh);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, rgba(8, 30, 60, 0.92), rgba(4, 16, 40, 0.96));
+  border: 1px solid rgba(48, 220, 255, 0.45);
+  border-radius: 8px;
+  box-shadow:
+    0 0 40px rgba(48, 220, 255, 0.35),
+    inset 0 0 30px rgba(48, 220, 255, 0.08);
+  overflow: hidden;
+  animation: zoomScaleIn 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+:global(.zoom-card-head) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  border-bottom: 1px solid rgba(48, 220, 255, 0.25);
+  background: linear-gradient(90deg, rgba(48, 220, 255, 0.08), transparent);
+  flex-shrink: 0;
+}
+:global(.zoom-card-title) {
+  font-size: 16px;
+  font-weight: 600;
+  color: #e6f7ff;
+  letter-spacing: 1.5px;
+  text-shadow: 0 0 6px rgba(48, 220, 255, 0.6);
+}
+:global(.zoom-card-hint) {
+  font-size: 12px;
+  color: rgba(200, 225, 255, 0.55);
+  letter-spacing: 0.5px;
+}
+:global(.zoom-card-body) {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 18px 16px;
+  overflow: hidden;
+  /* ✅ 不再 display:flex — 让 m-card 走文档流,height:100% 才能正常撑满
+     (绝对定位子元素 m-card-bd 用 inset:36px 0 0 0 需要父级有明确 height) */
+}
+:global(.zoom-card-body > *) {
+  width: 100%;
+  height: 100%;
+  /* 移除 m-card 默认固定宽高,让内部 m-card-bd 用 absolute 撑满 */
+  max-width: 100% !important;
+  max-height: 100% !important;
+}
+@keyframes zoomFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes zoomScaleIn {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: scale(1); }
+}
+.zoom-enter-active, .zoom-leave-active { transition: opacity 0.25s ease; }
+.zoom-enter-from, .zoom-leave-to { opacity: 0; }
+
+/* ✅ hover 状态:被选中的框保留原位但不暗,其他 5 个框暗化 */
+.slot-cell {
+  position: relative;
+  transition: opacity 0.3s ease, filter 0.3s ease, transform 0.3s ease;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.slot-cell.is-dimmed {
+  opacity: 0.18;
+  filter: blur(1px);
+  pointer-events: none;
+}
+.slot-cell.is-hovered {
+  z-index: 5;
+  box-shadow: 0 0 24px rgba(48, 220, 255, 0.45);
+  border-radius: 4px;
 }
 </style>

@@ -279,16 +279,25 @@ function onTabChange(tab) {
 }
 
 function onFilterChange(filters) {
-  if (filters.province && filters.province !== provinceCode.value) {
-    router.push(`/province/${filters.province}`)
+  // ✅ 优先级: school > district > city > province
+  //    DashboardFrame 已通过 :disabled 保证 district 必须先选 city,school 必须先选 district
+  if (filters.school) {
+    // 一定存在 city 和 district(DashboardFrame 级联锁定)
+    const c = filters.city || cityCode.value
+    const d = filters.district
+    router.push(`/school/${provinceCode.value}/${c}/${d}/${filters.school}`)
+    return
+  }
+  if (filters.district) {
+    router.push(`/district/${provinceCode.value}/${cityCode.value}/${filters.district}`)
     return
   }
   if (filters.city && filters.city !== cityCode.value) {
     router.push(`/city/${provinceCode.value}/${filters.city}`)
     return
   }
-  if (filters.district) {
-    router.push(`/district/${provinceCode.value}/${cityCode.value}/${filters.district}`)
+  if (filters.province && filters.province !== provinceCode.value) {
+    router.push(`/province/${filters.province}`)
   }
 }
 function onSearch(filters) { onFilterChange(filters) }

@@ -1,6 +1,6 @@
 <template>
   <div class="chart-box">
-    <m-card :title="current.title" :width="cardWidth" :height="cardHeight">
+    <m-card :fill-parent="fillParent" :title="current.title" :width="cardWidth" :height="cardHeight">
       <v-chart ref="vChart" :option="option" :autoresize="true" />
     </m-card>
   </div>
@@ -18,12 +18,11 @@ const props = defineProps({
   data: { type: Array, default: null },
   // ✅ 自定义标题(默认按 tab 取)
   title: { type: String, default: "" },
+  fillParent: { type: Boolean, default: false },
 })
 
-const cardWidth = 420
-const cardHeight = 275
-
-// ✅ 5 个 tab 对应的数据（区域 X 率）
+const cardWidth = computed(() => props.fillParent ? "100%" : 420)
+const cardHeight = computed(() => props.fillParent ? "100%" : 275)// ✅ 5 个 tab 对应的数据（区域 X 率）
 const tabData = {
   vision: {
     title: "区域近视率",
