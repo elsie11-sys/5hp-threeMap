@@ -143,7 +143,7 @@ const option = computed(() => {
       backgroundColor: "rgba(0,0,0,0.85)",
       borderWidth: 1,
       borderColor: "#999999",
-      textStyle: { color: "#ffffff", fontSize: 10 },
+      textStyle: { color: "#ffffff", fontSize: 11 },
       formatter: (params) => {
         const p = params[0]
         return `${p.name}：${p.value}%`
@@ -201,7 +201,7 @@ const option = computed(() => {
             return `{title|${rank}、${item.name}}`
           },
           rich: {
-            title: { color: "#FFFFFF", fontSize: 12, align: "left" },
+            title: { color: "#FFFFFF", fontSize: 15, align: "left" },
           },
         },
       },
@@ -226,7 +226,7 @@ const option = computed(() => {
             return `{value|${item.value}%}`
           },
           rich: {
-            value: { color: "#30DCFF", fontSize: 13, fontWeight: "bold", fontFamily: "DIN" },
+            value: { color: "#30DCFF", fontSize: 17, fontWeight: "bold", fontFamily: "DIN" },
           },
         },
       },

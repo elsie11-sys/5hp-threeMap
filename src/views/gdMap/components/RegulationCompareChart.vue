@@ -156,7 +156,7 @@ const stats = computed(() => {
 .kpi-body { display: flex; flex-direction: column; }
 
 .kpi-num {
-  font-size: 17px;
+  font-size: 30px;            /* 24 → 30,核心 KPI 数字再放大 */
   font-weight: 700;
   color: #fff;
   font-family: "DIN Alternate", sans-serif;
@@ -170,7 +170,7 @@ const stats = computed(() => {
 }
 
 .kpi-unit {
-  font-size: 10px;
+  font-size: 22px;            /* 16 → 22,跟数字协调 */
   color: rgba(255, 255, 255, 0.65);
   font-weight: 400;
   margin-left: 2px;
@@ -228,7 +228,7 @@ const stats = computed(() => {
 }
 
 .vs-big-rate {
-  font-size: 36px;
+  font-size: 64px;            /* 52 → 64,调控前后大数字更醒目 */
   font-weight: 800;
   font-family: "DIN Alternate", "Orbitron", sans-serif;
   color: #5BB6FF;
@@ -243,7 +243,7 @@ const stats = computed(() => {
 }
 
 .vs-big-unit {
-  font-size: 14px;
+  font-size: 28px;            /* 20 → 28,跟大数字协调 */
   font-weight: 400;
   opacity: 0.7;
   margin-left: 1px;
@@ -296,7 +296,7 @@ const stats = computed(() => {
 
 /* ===== VS 中心标记 ===== */
 .vs-center {
-  flex: 0 0 56px;
+  flex: 0 0 100px;            /* 80 → 100,容纳更大箭头+数字 */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -306,23 +306,23 @@ const stats = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   background: linear-gradient(135deg, rgba(255, 215, 111, 0.15), rgba(255, 180, 50, 0.08));
   border: 1px solid rgba(255, 215, 111, 0.45);
   border-radius: 8px;
-  padding: 8px 6px;
+  padding: 12px 10px;
   box-shadow: 0 0 14px rgba(255, 215, 111, 0.15);
 }
 
 .vs-big-arrow {
-  font-size: 18px;
+  font-size: 40px;            /* 28 → 40,向下箭头再次放大 */
   color: #FFD86F;
   text-shadow: 0 0 10px rgba(255, 215, 111, 0.9);
   line-height: 1;
 }
 
 .vs-improvement-num {
-  font-size: 12px;
+  font-size: 30px;            /* 22 → 30,核心 "36%" 数字再放大 */
   font-weight: 800;
   font-family: "DIN Alternate", sans-serif;
   color: #FFD86F;

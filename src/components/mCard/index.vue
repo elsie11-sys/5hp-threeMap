@@ -455,8 +455,7 @@ onMounted(() => {
       position: absolute;
       left: 22px;
       color: #fff;
-      /* ✅ L2 - 卡片标题(5 层级:18px) */
-      font-size: 18px;
+      font-size: 23px;            /* 26px - 3px */
       font-weight: 400;
       letter-spacing: 1.6px;
       height: 36px;

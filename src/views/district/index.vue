@@ -206,9 +206,11 @@ function buildDistrictData() {
 }
 
 function onMapCityClick(data) {
+  console.log("[district] onMapCityClick:", data?.name, "districtCode:", districtCode.value)
   if (!data?.name) return
   const matched = getSchoolsByDistrict(districtCode.value).find((s) => s.name === data.name)
   if (matched) {
+    console.log("[district] 匹配到学校:", matched.name, "id:", matched.id, "→ 跳转 /school/")
     router.push(`/school/${provinceCode.value}/${cityCode.value}/${districtCode.value}/${matched.id}`)
     return
   }
@@ -218,8 +220,12 @@ function onMapCityClick(data) {
     router.push(`/district/${provinceCode.value}/${cityCode.value}/${distMatch.code}`)
     return
   }
-  if (data.name === district.value?.name) return
+  if (data.name === district.value?.name) {
+    console.log("[district] 点击的是 district 自身,忽略")
+    return
+  }
   const fallbackId = makeFallbackCode(data.name, `${districtCode.value.slice(0, 2)}`)
+  console.log("[district] 未匹配学校,走 fallback, id:", fallbackId)
   router.push(`/school/${provinceCode.value}/${cityCode.value}/${districtCode.value}/${fallbackId}?name=${encodeURIComponent(data.name)}`)
 }
 

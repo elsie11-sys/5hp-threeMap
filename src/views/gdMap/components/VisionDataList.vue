@@ -247,8 +247,7 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
   height: 100%;
   display: flex;
   flex-direction: column;
-  /* ✅ L5 - 容器基础字号(5 层级:12px) */
-  font-size: 12px;
+  font-size: 15px;
   padding: 4px 8px 6px;
   box-sizing: border-box;
 }
@@ -256,18 +255,20 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
 /* ============ 表头：渐变底，纯文字（无边框/无色块） ============ */
 .table-header {
   display: flex; flex-shrink: 0;
-  padding: 6px 4px;
+  padding: 0 4px;             /* 行高由 .col 控制,行本身 0 padding */
+  height: 28px;               /* ✅ 固定行高,跟数据行一致 */
+  align-items: center;         /* 垂直居中 */
   background: linear-gradient(90deg, rgba(30,90,160,0.75) 0%, rgba(20,60,120,0.45) 70%, rgba(14,40,80,0.25) 100%);
   border-top: 1px solid rgba(90,160,220,0.35);
   border-bottom: 1px solid rgba(90,160,220,0.5);
   letter-spacing: 0.5px;
   color: #d8eeff;
-  /* ✅ L4 - 表头(5 层级:14px) */
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1;
   text-shadow: 0 0 4px rgba(80,180,255,0.4);
 
-  .col { display: flex; align-items: center; justify-content: center; }
+  .col { display: flex; align-items: center; justify-content: center; line-height: 1; }
 }
 
 /* ============ 滚动区 ============ */
@@ -299,10 +300,12 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
 
 /* ============ 数据行 ============ */
 .table-row {
-  display: flex; padding: 5px 4px;
-  color: rgba(230,244,255,0.92);
-  /* ✅ L5 - 数据行(5 层级:12px) */
-  font-size: 12px;
+  display: flex; padding: 0 4px;
+  height: 28px;               /* ✅ 跟 .table-header 固定行高一致,保证列基线严格对齐 */
+  color: rgba(230,244,255,0.82);
+  font-size: 15px;
+  line-height: 1;
+  align-items: center;         /* 垂直居中(列高一致后,中心 = 基线) */
   border-bottom: 1px dashed rgba(120,180,235,0.15);
   transition: background 0.25s, color 0.25s, transform 0.25s, box-shadow 0.25s;
   position: relative;
@@ -346,20 +349,29 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
   overflow: hidden; text-overflow: ellipsis;
   font-family: 'DIN', sans-serif;
   display: flex; align-items: center; justify-content: center;
+  line-height: 1;
+  height: 100%;               /* 跟 .table-row / .table-header 高度一致,内部居中 */
 }
 .col.wide { flex: 1.4; font-family: inherit; }
 .col.idx { flex: 0 0 36px; }
 .col.name {
-  font-family: inherit; font-weight: 500; color: #d8eeff;
-  justify-content: flex-start; padding-left: 4px;
+  font-family: inherit; font-weight: 600; color: #d8eeff;
+  justify-content: flex-start; padding-left: 6px;
+  /* ✅ 姓名列跟其他列同字号 15px,通过 font-weight 600 加粗突出,避免字号差破坏基线对齐 */
+  font-size: 15px;
+  flex: 1.6;
+  min-width: 86px;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
 }
 .name-dot {
   display: inline-block;
-  width: 4px; height: 4px;
+  width: 5px; height: 5px;
   border-radius: 50%;
   background: #30DCFF;
   box-shadow: 0 0 6px #30DCFF;
-  margin-right: 6px;
+  margin-right: 7px;
   flex-shrink: 0;
 }
 
@@ -369,39 +381,38 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
   align-items: center;
   justify-content: center;
   min-width: 32px;
-  padding: 1px 6px;
+  padding: 0 6px;
+  line-height: 1;
   font-family: 'DIN', sans-serif;
   font-weight: bold;
-  /* ✅ L5 - 数值(5 层级:12px) */
-  font-size: 12px;
+  font-size: 15px;
   border-radius: 3px;
   color: #fff;
   background: rgba(48, 140, 220, 0.18);
-  border: 1px solid rgba(126, 200, 255, 0.3);
+  /* ✅ 用 inset box-shadow 模拟边框,不占 box 高度 → 高度 = 15px 跟纯文字一致 */
+  box-shadow: inset 0 0 0 1px rgba(126, 200, 255, 0.3);
 
   &.both { gap: 4px; }
 }
 .val-good {
   background: rgba(48, 220, 255, 0.25);
-  border-color: rgba(48, 220, 255, 0.55);
   color: #b6f0ff;
-  box-shadow: 0 0 4px rgba(48, 220, 255, 0.3);
+  box-shadow: inset 0 0 0 1px rgba(48, 220, 255, 0.55), 0 0 4px rgba(48, 220, 255, 0.3);
 }
 .val-mid {
   background: rgba(255, 215, 0, 0.2);
-  border-color: rgba(255, 215, 0, 0.5);
   color: #fff3b0;
+  box-shadow: inset 0 0 0 1px rgba(255, 215, 0, 0.5);
 }
 .val-low {
   background: rgba(255, 140, 0, 0.22);
-  border-color: rgba(255, 140, 0, 0.55);
   color: #ffd0a0;
+  box-shadow: inset 0 0 0 1px rgba(255, 140, 0, 0.55);
 }
 .val-bad {
   background: rgba(255, 68, 68, 0.25);
-  border-color: rgba(255, 68, 68, 0.6);
   color: #ffb0b0;
-  box-shadow: 0 0 4px rgba(255, 68, 68, 0.4);
+  box-shadow: inset 0 0 0 1px rgba(255, 68, 68, 0.6), 0 0 4px rgba(255, 68, 68, 0.4);
 }
 
 .status-dot {
@@ -418,13 +429,14 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
 /* ============ 所在地 / 日期 小标签 ============ */
 .loc-tag, .date-tag {
   display: inline-block;
-  padding: 1px 5px;
-  /* ✅ L5 - 标签(B 方案:12px) */
-  font-size: 12px;
+  padding: 0 5px;
+  line-height: 1;
+  font-size: 13px;
   border-radius: 2px;
   color: rgba(200, 230, 255, 0.85);
   background: rgba(48, 140, 220, 0.12);
-  border: 1px solid rgba(126, 200, 255, 0.2);
+  /* ✅ 同样用 inset box-shadow 替代 border,高度 = 13px 跟纯文字一致 */
+  box-shadow: inset 0 0 0 1px rgba(126, 200, 255, 0.2);
   white-space: nowrap;
 }
 .date-tag { font-family: 'DIN', sans-serif; color: rgba(200, 230, 255, 0.7); }

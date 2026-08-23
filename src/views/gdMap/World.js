@@ -993,13 +993,24 @@ export class World extends Mini3d {
    */
   /**
    * ✅ 预计算学校的展示位置（createFlyLine 和 createSchoolMarkers 共用）
-   *    以 district 视觉中心（polylabel）为原点，做紧凑网格布局
+   *    1) 优先用每条数据的真实经纬度 (lng, lat) → 落到地图真实地理位置
+   *    2) fallback: 以 district 视觉中心（polylabel）为原点，做六边形网格布局
    *    返回 [{ item, x, y }, ...] 数组
    */
   _computeSchoolPositions() {
     const data = [...this.provinceData]
     if (data.length === 0) return []
 
+    // ✅ 1) 优先:用学校真实经纬度 (DISTRICT_SCHOOLS 都有真实 lng/lat)
+    //    这样寒亭区学校就会按真实地理位置分布在地图上,而不是均匀绕中心一圈
+    if (data.every((d) => isFinite(d.lng) && isFinite(d.lat))) {
+      return data.map((item) => {
+        const [x, y] = this.geoProjection([item.lng, item.lat])
+        return { item, x, y }
+      })
+    }
+
+    // ✅ 2) fallback: 旧版六边形均布（保底,无真实坐标时使用）
     // ✅ 计算当前 mapGeoJson 投影后的 bbox
     let projBbox = null
     if (this.mapGeoJson?.features?.length) {
@@ -1024,7 +1035,7 @@ export class World extends Mini3d {
       if (isFinite(minX)) projBbox = { minX, maxX, minY, maxY }
     }
 
-    // 1) 计算"分布原点"：district 视觉中心（polylabel 算出来的最胖位置）
+    // 计算"分布原点"：district 视觉中心（polylabel 算出来的最胖位置）
     let centerX, centerY
     if (this.mapGeoJson?.features?.length) {
       const firstFeat = this.mapGeoJson.features[0]
@@ -1041,9 +1052,7 @@ export class World extends Mini3d {
     }
     if (centerX === undefined) return []
 
-    // 2) ✅ 用六边形分布把学校绕中心一圈,中心不放学校
-    //    避免与中心焦点环(Focus)重叠,让飞线起讫点清晰可见
-    //    半径 = bbox 短边的 25%(确保所有学校在 polygon 内)
+    // 用六边形分布把学校绕中心一圈,中心不放学校
     const total = data.length
     const radius = projBbox
       ? Math.min(projBbox.maxX - projBbox.minX, projBbox.maxY - projBbox.minY) * 0.25
@@ -1051,14 +1060,10 @@ export class World extends Mini3d {
 
     const positions = []
     if (total === 1) {
-      // 单个学校:放在中心
       positions.push({ item: data[0], x: centerX, y: centerY })
     } else {
-      // 多个学校:六边形均匀分布
-      // 第一个学校放在正上方 (-PI/2)
       for (let i = 0; i < total; i++) {
         const angle = (i / total) * Math.PI * 2 - Math.PI / 2
-        // 稳定的小扰动(±5% 半径),避免完全对称显得死板
         const seed = ((i + 1) * 73 + (data[i].name?.length || 0) * 17) % 100
         const jitter = (seed - 50) / 50 * radius * 0.05
         const r = radius + jitter
@@ -1097,23 +1102,35 @@ export class World extends Mini3d {
       // ✅ Y 高度和飞线落点完全一致 (depth+0.44),确保飞线与圆环中心对齐
       const guangQuan = this.createQuan(new Vector3(x, this.depth + 0.44, y), index)
 
-      // ✅ 点击热区：透明平面（作为交互靶点，叠加在脉冲环上）
-      const hitGeo = new PlaneGeometry(0.8, 0.8)
+      // ✅ 点击热区：透明 3D 盒子（作为交互靶点，叠加在脉冲环上）
+      //    改用 BoxGeometry 而非 PlaneGeometry,raycaster 命中更稳定
+      //    尺寸 1.5×1×1.5（X-Z 平面大小 1.5,Y 高度 1） → 像个小柱子
+      const hitGeo = new BoxGeometry(1.5, 1, 1.5)
       const hitMat = new MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
         opacity: 0,
         depthWrite: false,
-        side: DoubleSide,
       })
       const hitMesh = new Mesh(hitGeo, hitMat)
-      hitMesh.rotation.x = -Math.PI / 2
-      // ✅ 直接加到 scene（世界坐标），不受 markerGroup rotation 影响
-      hitMesh.position.set(x, this.depth + 0.44, y)
+      // ✅ 关键修复:hitMesh 抬高到 depth+1.0(=1.5),确保 raycaster 距离最近
+      //    原因:相机在斜上方(Y 较高),hitMesh Y 越大 → 距离相机越近 → 优先被 raycaster 命中
+      //    之前 depth+0.44 跟 eventElement 地图 mesh (depth+0.22) 距离接近,排序不可靠
+      hitMesh.position.set(x, this.depth + 1.0, y)
       hitMesh.userData = item
+      hitMesh.renderOrder = 999
       this.scene.add(hitMesh)
       this.interactionManager.add(hitMesh)
-      hitMesh.addEventListener("mousedown", () => {
+      hitMesh.addEventListener("mousedown", (ev) => {
+        console.log("[World] 学校光圈点击:", item.name)
+        // ✅ 点击学校光圈 → emit map-city-click 携带学校 item
+        //    district/index.vue 的 onMapCityClick 会按 name 匹配 school 并跳转到学校页面
+        if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation()
+        emitter.$emit("map-city-click", item)
+      })
+      hitMesh.addEventListener("click", (ev) => {
+        // ✅ 兜底:同时绑 click 事件,防止 mousedown 被其他 mesh 截断
+        if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation()
         emitter.$emit("map-city-click", item)
       })
       hitMesh.addEventListener("mouseover", () => {
