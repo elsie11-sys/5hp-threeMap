@@ -129,6 +129,7 @@
           <div
             v-for="slot in leftSlots"
             :key="slot.key"
+            :data-slot="slot.key"
             class="slot-cell"
             :class="{ 'is-hovered': hoveredSlot === slot.key, 'is-dimmed': hoveredSlot && hoveredSlot !== slot.key }"
             @mouseenter="hoveredSlot = slot.key"
@@ -148,6 +149,7 @@
           <div
             v-for="slot in rightSlots"
             :key="slot.key"
+            :data-slot="slot.key"
             class="slot-cell"
             :class="{ 'is-hovered': hoveredSlot === slot.key, 'is-dimmed': hoveredSlot && hoveredSlot !== slot.key }"
             @mouseenter="hoveredSlot = slot.key"
@@ -376,10 +378,26 @@ const rightSlots = [
 ]
 const allSlots = computed(() => [...leftSlots, ...rightSlots])
 const hoveredSlot = ref(null)
-const hoveredTitle = computed(() => {
-  if (!hoveredSlot.value) return ""
-  return allSlots.value.find((s) => s.key === hoveredSlot.value)?.label || ""
-})
+// ✅ 标题从实际 hover 的 cell 内 m-card 读(子页面可能用同一个槽位装不同组件,如 school 页 leftBot 装 ExcellentBoard)
+//    兜底回落到 allSlots.label(用于没有 m-card-hd-title 的 cell)
+const hoveredTitle = ref("")
+function refreshHoveredTitle(key) {
+  if (!key) { hoveredTitle.value = ""; return }
+  // 1) 优先取当前 cell 内的 m-card 标题
+  if (typeof document !== "undefined") {
+    const cell = document.querySelector(`.slot-cell[data-slot="${key}"]`)
+    const t = cell?.querySelector(".m-card-hd-title")
+    if (t && t.textContent.trim()) {
+      hoveredTitle.value = t.textContent.trim()
+      return
+    }
+  }
+  // 2) 兜底:用 slots 数组的默认 label
+  hoveredTitle.value = allSlots.value.find((s) => s.key === key)?.label || ""
+}
+watch(hoveredSlot, (k) => refreshHoveredTitle(k), { immediate: true })
+// 子页面切换 tab / 路由后 m-card 可能重渲,刷新一下标题
+watch(activeTab, () => { if (hoveredSlot.value) refreshHoveredTitle(hoveredSlot.value) })
 const hoveredFallback = computed(() => {
   if (!hoveredSlot.value) return null
   return allSlots.value.find((s) => s.key === hoveredSlot.value)?.fallback || null
@@ -1117,7 +1135,7 @@ $theme-hover-bg: rgba(48, 220, 255, 0.18);
   .time-row-1 { font-size: 16px; color: #c8e6ff; letter-spacing: 1.5px; }
   .time-date { color: #c8e6ff; font-family: D-DIN, sans-serif; font-weight: 500; }
   .time-week { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 600; color: $theme-highlight; background: rgba(48, 220, 255, 0.15); border: 1px solid rgba(48, 220, 255, 0.45); border-radius: 2px; text-shadow: 0 0 4px rgba(48, 220, 255, 0.6); letter-spacing: 1px; }
-  .time-row-2 { font-family: D-DIN, sans-serif; font-size: 28px; font-weight: bold; color: $theme-highlight; letter-spacing: 3px; text-shadow: 0 0 10px rgba(48, 220, 255, 0.7); margin-top: 2px; }
+  .time-row-2 { font-family: D-DIN, sans-serif; /* ✅ L3 - 时钟大字(5 层级:26px,22-26 范围上界) */ font-size: 26px; font-weight: bold; color: $theme-highlight; letter-spacing: 3px; text-shadow: 0 0 10px rgba(48, 220, 255, 0.7); margin-top: 2px; }
 }
 @keyframes timePulse {
   0%, 100% { text-shadow: 0 0 10px $theme-highlight; }
@@ -1188,7 +1206,8 @@ $theme-hover-bg: rgba(48, 220, 255, 0.18);
   flex-shrink: 0;
 }
 :global(.zoom-card-title) {
-  font-size: 16px;
+  /* ✅ L2 - zoom弹窗标题(5 层级:18px) */
+  font-size: 18px;
   font-weight: 600;
   color: #e6f7ff;
   letter-spacing: 1.5px;

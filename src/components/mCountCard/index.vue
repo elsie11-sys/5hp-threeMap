@@ -67,7 +67,8 @@ function toUpper(text) {
     .value {
       font-family: D-DIN;
       font-weight: bold;
-      font-size: 26px;
+      /* ✅ L3 - 关键数字(5 层级:24px,22-26 范围中位) */
+      font-size: 24px;
       color: #ffffff;
       letter-spacing: 1px;
       margin-right: 6px;
@@ -76,6 +77,7 @@ function toUpper(text) {
     }
     .unit {
       font-weight: 500;
+      /* ✅ L5 - 单位(5 层级:12px) */
       font-size: 12px;
       color: #ffffff;
       padding-top: 8px;
@@ -106,7 +108,8 @@ function toUpper(text) {
     min-width: 0;
     .title-zh {
       font-weight: bold;
-      font-size: 15px;
+      /* ✅ L4 - 副标题(5 层级:14px) */
+      font-size: 14px;
       color: #ffffff;
       white-space: nowrap;
       letter-spacing: 0.5px;
@@ -114,7 +117,8 @@ function toUpper(text) {
     .title-en {
       font-family: D-DIN, "DIN Alternate", "Helvetica Neue", sans-serif;
       font-weight: 600;
-      font-size: 10px;
+      /* ✅ L5 - 英文小字(5 层级:12px) */
+      font-size: 12px;
       color: rgba(200, 230, 255, 0.78);
       padding-top: 3px;
       /* ✅ 允许换行,英文长文本不再被截断 */

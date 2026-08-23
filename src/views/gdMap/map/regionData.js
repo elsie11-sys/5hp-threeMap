@@ -1133,7 +1133,9 @@ function seededRandom(seed) {
     hash |= 0
   }
   return () => {
-    hash = (hash * 9301 + 49297) % 233280
+    // ✅ JS 里 `%` 对负数返回负余数,这里用 `((x % m) + m) % m` 把 hash 折回 [0, 233280),
+    //   避免 baseSchools/Students 在某些 schoolId+name 组合下算出负数(如 -644 / -567364)
+    hash = (((hash * 9301 + 49297) % 233280) + 233280) % 233280
     return hash / 233280
   }
 }

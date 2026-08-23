@@ -4,7 +4,7 @@
       <div class="table-container">
         <!-- ✅ 表头：去掉边框和色块，直接用纯文字 -->
         <div class="table-header">
-          <div class="col idx">序号</div>
+          <div v-if="showIdx" class="col idx">序号</div>
           <div class="col">姓名</div>
           <div class="col">{{ current.headers[0] }}</div>
           <div class="col">{{ current.headers[1] }}</div>
@@ -25,9 +25,10 @@
                 'is-bad': Number(row.m3) < current.threshold,
                 'is-good': Number(row.m3) >= current.threshold * 1.6,
                 'is-flash': idx === flashIndex,
+                'no-idx': !showIdx,
               }"
             >
-              <div class="col idx">
+              <div v-if="showIdx" class="col idx">
                 <span class="badge">{{ ((idx % tableData.length) + 1).toString().padStart(2, "0") }}</span>
               </div>
               <div class="col name">
@@ -79,6 +80,8 @@ const props = defineProps({
   // ✅ 自定义标题
   title: { type: String, default: "" },
   fillParent: { type: Boolean, default: false },
+  // ✅ 是否显示序号列(学校页参考设计无序号,默认 true 保持原行为)
+  showIdx: { type: Boolean, default: true },
 });
 
 const cardWidth = computed(() => props.fillParent ? "100%" : 420)
@@ -244,6 +247,7 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
   height: 100%;
   display: flex;
   flex-direction: column;
+  /* ✅ L5 - 容器基础字号(5 层级:12px) */
   font-size: 12px;
   padding: 4px 8px 6px;
   box-sizing: border-box;
@@ -258,7 +262,8 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
   border-bottom: 1px solid rgba(90,160,220,0.5);
   letter-spacing: 0.5px;
   color: #d8eeff;
-  font-size: 11px;
+  /* ✅ L4 - 表头(5 层级:14px) */
+  font-size: 14px;
   font-weight: 600;
   text-shadow: 0 0 4px rgba(80,180,255,0.4);
 
@@ -295,11 +300,16 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
 /* ============ 数据行 ============ */
 .table-row {
   display: flex; padding: 5px 4px;
-  color: rgba(230,244,255,0.82);
+  color: rgba(230,244,255,0.92);
+  /* ✅ L5 - 数据行(5 层级:12px) */
   font-size: 12px;
   border-bottom: 1px dashed rgba(120,180,235,0.15);
   transition: background 0.25s, color 0.25s, transform 0.25s, box-shadow 0.25s;
   position: relative;
+
+  &.no-idx {
+    .col.name { padding-left: 8px; }
+  }
 
   &:nth-child(even) { background: rgba(48,140,255,0.06); }
 
@@ -362,7 +372,8 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
   padding: 1px 6px;
   font-family: 'DIN', sans-serif;
   font-weight: bold;
-  font-size: 11px;
+  /* ✅ L5 - 数值(5 层级:12px) */
+  font-size: 12px;
   border-radius: 3px;
   color: #fff;
   background: rgba(48, 140, 220, 0.18);
@@ -408,7 +419,8 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
 .loc-tag, .date-tag {
   display: inline-block;
   padding: 1px 5px;
-  font-size: 10px;
+  /* ✅ L5 - 标签(B 方案:12px) */
+  font-size: 12px;
   border-radius: 2px;
   color: rgba(200, 230, 255, 0.85);
   background: rgba(48, 140, 220, 0.12);
@@ -427,8 +439,9 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
 
   .lg-item {
     display: inline-flex; align-items: center; gap: 3px;
-    font-size: 9px;
-    color: rgba(200, 230, 255, 0.6);
+    /* ✅ L5 - 图例(B 方案:12px) */
+    font-size: 12px;
+    color: rgba(200, 230, 255, 0.7);
     i {
       display: inline-block;
       width: 5px; height: 5px;

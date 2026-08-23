@@ -1,0 +1,421 @@
+<template>
+  <!--
+    ✅ 学校区域薄层:实现参考 school.vue 的 hover-to-reveal 模式
+       - 默认态: 居中提示条「悬停查看学校详细数据」
+       - 悬停态: 4 张 hero KPI 卡(学生/班级/年级/指标率) + 健康教师/校医行
+       - 薄层: 透明背景 + 微发光边框 + backdrop-filter 模糊,叠在校园背景图上
+  -->
+  <div
+    class="sap-wrap"
+    :class="{ 'is-active': isHover }"
+    @mouseenter="onEnter"
+    @mouseleave="onLeave"
+  >
+    <!-- 4 角装饰(科技感) -->
+    <span class="sap-corner sap-corner-tl"></span>
+    <span class="sap-corner sap-corner-tr"></span>
+    <span class="sap-corner sap-corner-bl"></span>
+    <span class="sap-corner sap-corner-br"></span>
+
+    <!-- 默认态:提示条 / 悬停态:hero KPI + 教师行 — 用单一 transition 包住 v-if/v-else,避免 v-else 找不到相邻 v-if -->
+    <transition name="sap-fade" mode="out-in">
+      <div v-if="!isHover" key="hint" class="sap-hint">
+        <span class="sap-hint-icon">ⓘ</span>
+        <span class="sap-hint-text">悬停查看学校详细数据</span>
+        <span class="sap-hint-pulse"></span>
+      </div>
+      <div v-else key="detail" class="sap-detail">
+        <div class="sap-kpi-row">
+          <div
+            v-for="item in kpiItems"
+            :key="item.key"
+            class="sap-kpi"
+            :class="{ 'is-highlight': item.highlight }"
+            :style="{ '--accent': item.color }"
+          >
+            <div class="sap-kpi-icon">{{ item.glyph }}</div>
+            <div class="sap-kpi-body">
+              <div class="sap-kpi-value">
+                <span class="num">{{ item.value }}</span>
+                <span v-if="item.unit" class="unit">{{ item.unit }}</span>
+              </div>
+              <div class="sap-kpi-label">{{ item.label }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="sap-teacher-row">
+          <div
+            v-for="t in teacherItems"
+            :key="t.key"
+            class="sap-teacher"
+          >
+            <span class="sap-teacher-avatar">{{ t.glyph }}</span>
+            <span class="sap-teacher-name">{{ t.name }}</span>
+            <span class="sap-teacher-count">{{ t.value }}{{ t.unit }}</span>
+          </div>
+        </div>
+      </div>
+    </transition>
+  </div>
+</template>
+
+<script setup>
+import { computed, ref } from "vue"
+
+const props = defineProps({
+  school: { type: Object, default: () => ({}) },
+  // 当前 tab 对应的健康指标(跟 SchoolCenterPanel 一致:第 4 张 KPI 用此)
+  metric: { type: Object, default: () => ({ value: 0, unit: "%", name: "近视率" }) },
+})
+
+const isHover = ref(false)
+let enterTimer = null
+let leaveTimer = null
+
+// ✅ hover 进出加 80ms 缓冲,避免快速划过时内容闪
+function onEnter() {
+  if (leaveTimer) { clearTimeout(leaveTimer); leaveTimer = null }
+  enterTimer = setTimeout(() => { isHover.value = true; enterTimer = null }, 60)
+}
+function onLeave() {
+  if (enterTimer) { clearTimeout(enterTimer); enterTimer = null }
+  leaveTimer = setTimeout(() => { isHover.value = false; leaveTimer = null }, 80)
+}
+
+// ✅ 学段(跟 SchoolCenterPanel 一致)
+const schoolType = computed(() => {
+  const n = props.school?.name || ""
+  if (n.includes("小学")) return "小学"
+  if (n.includes("初中")) return "初中"
+  if (n.includes("九年") || n.includes("一贯制")) return "九年一贯制"
+  if (n.includes("高中")) return "高中"
+  if (n.includes("中学")) return "中学"
+  if (n.includes("大学")) return "大学"
+  if (n.includes("幼儿园") || n.includes("学前")) return "幼儿园"
+  return "学校"
+})
+
+// ✅ 基于 school.id 派生稳定数据(跟 SchoolCenterPanel 同算法,保证一致性)
+const derived = computed(() => {
+  const id = props.school?.id || "school"
+  let h = 0
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 100000
+  const r = () => { h = (h * 9301 + 49297) % 233280; return h / 233280 }
+
+  const students = props.school?.students || (800 + Math.floor(r() * 2000))
+  const t = schoolType.value
+  const grades =
+    t === "小学" ? (4 + Math.floor(r() * 3)) :
+    t === "初中" ? 3 :
+    t === "高中" ? 3 :
+    t === "九年一贯制" ? 9 :
+    t === "幼儿园" ? (3 + Math.floor(r() * 3)) :
+    t === "大学" ? 4 :
+    6
+  const classesPerGrade = t === "小学" || t === "初中" || t === "高中" ? (2 + Math.floor(r() * 4)) : 1
+  const classes = grades * classesPerGrade
+  const teachers = Math.max(8, Math.round(students / 60))
+  const doctors = t === "小学" ? (1 + Math.floor(r() * 2)) : (2 + Math.floor(r() * 2))
+  const metricRate = props.metric?.value ?? (40 + Math.floor(r() * 20))
+  const metricName = props.metric?.name ?? "近视率"
+
+  return { students, classes, grades, teachers, doctors, metricRate, metricName }
+})
+
+// ✅ 4 张 hero KPI(图参 hero-kpi-row)
+const kpiItems = computed(() => [
+  { key: "students", glyph: "👨‍🎓", label: "学生总数", value: derived.value.students.toLocaleString(), unit: "", color: "#30DCFF" },
+  { key: "classes",  glyph: "🏛️", label: "班级总数", value: derived.value.classes, unit: "", color: "#5BB6FF" },
+  { key: "grades",   glyph: "📚", label: "年级总数", value: derived.value.grades, unit: "", color: "#19FFC6" },
+  { key: "metric",   glyph: "🎯", label: derived.value.metricName, value: derived.value.metricRate, unit: "%", color: "#FF6B9D", highlight: true },
+])
+
+// ✅ 教师行(图参 hero-teacher-row)
+const teacherItems = computed(() => [
+  { key: "teacher", glyph: "👩‍🏫", name: "健康教师", value: derived.value.teachers, unit: "人" },
+  { key: "doctor",  glyph: "👨‍⚕️", name: "校医",     value: derived.value.doctors,  unit: "人" },
+])
+</script>
+
+<style lang="scss" scoped>
+/* ===== 薄层容器:透明 + 极淡边框 + 弱发光 ===== */
+.sap-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  /* ✅ 关键:背景透明,让校园图透出来;仅留一层极淡的深蓝紫调作为"薄纱" */
+  background: linear-gradient(180deg,
+    rgba(8, 25, 55, 0.18) 0%,
+    rgba(15, 35, 75, 0.12) 50%,
+    rgba(8, 25, 55, 0.16) 100%);
+  /* ✅ inset 边框模拟外框,不占 box 宽度,便于跟其他模块对齐 */
+  box-shadow:
+    inset 0 0 0 1px rgba(48, 220, 255, 0.18),
+    inset 0 1px 0 rgba(48, 220, 255, 0.1),
+    0 0 24px rgba(48, 220, 255, 0.04);
+  border-radius: 6px;
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
+  cursor: pointer;
+  user-select: none;
+  overflow: hidden;
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+  /* ✅ 薄层自身留出内边距,内容不至于贴到角 */
+  padding: 16px 18px;
+
+  &.is-active {
+    background: linear-gradient(180deg,
+      rgba(8, 25, 55, 0.32) 0%,
+      rgba(15, 35, 75, 0.22) 50%,
+      rgba(8, 25, 55, 0.3) 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(48, 220, 255, 0.35),
+      inset 0 1px 0 rgba(48, 220, 255, 0.2),
+      0 0 32px rgba(48, 220, 255, 0.12);
+  }
+}
+
+/* ===== 4 角科技装饰 ===== */
+.sap-corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid #30DCFF;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px rgba(48, 220, 255, 0.55));
+  z-index: 2;
+  opacity: 0.7;
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+.sap-wrap.is-active .sap-corner {
+  opacity: 1;
+  filter: drop-shadow(0 0 6px rgba(48, 220, 255, 0.8));
+}
+.sap-corner-tl { top: -1px;    left: -1px;    border-right: none;  border-bottom: none; }
+.sap-corner-tr { top: -1px;    right: -1px;   border-left: none;   border-bottom: none; }
+.sap-corner-bl { bottom: -1px; left: -1px;    border-right: none;  border-top: none;    }
+.sap-corner-br { bottom: -1px; right: -1px;   border-left: none;   border-top: none;    }
+
+/* ===== 默认态:提示条(图参 info-hint-banner) ===== */
+.sap-hint {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 28px;
+  background: linear-gradient(135deg,
+    rgba(20, 60, 110, 0.32) 0%,
+    rgba(8, 26, 56, 0.5) 100%);
+  border: 1px dashed rgba(48, 220, 255, 0.45);
+  border-radius: 4px;
+  box-shadow: 0 0 14px rgba(48, 220, 255, 0.12);
+  animation: sapHintFloat 3s ease-in-out infinite;
+}
+@keyframes sapHintFloat {
+  0%, 100% { box-shadow: 0 0 14px rgba(48, 220, 255, 0.12); transform: translateY(0); }
+  50%      { box-shadow: 0 0 22px rgba(48, 220, 255, 0.28); transform: translateY(-2px); }
+}
+.sap-hint-icon {
+  font-size: 18px;
+  color: #30DCFF;
+  text-shadow: 0 0 6px rgba(48, 220, 255, 0.7);
+  font-weight: 700;
+}
+.sap-hint-text {
+  font-size: 15px;
+  color: rgba(220, 240, 255, 0.95);
+  letter-spacing: 2px;
+  text-shadow: 0 0 6px rgba(48, 220, 255, 0.45);
+}
+.sap-hint-pulse {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #30DCFF;
+  box-shadow: 0 0 8px rgba(48, 220, 255, 0.9);
+  animation: sapPulse 1.4s ease-in-out infinite;
+}
+@keyframes sapPulse {
+  0%, 100% { opacity: 0.4; transform: translateY(-50%) scale(0.8); }
+  50%      { opacity: 1;   transform: translateY(-50%) scale(1.2); }
+}
+
+/* ===== 悬停态:hero KPI + 教师行 ===== */
+.sap-detail {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* ---- KPI 行(4 卡) ---- */
+.sap-kpi-row {
+  display: flex;
+  gap: 10px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.sap-kpi {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg,
+    rgba(20, 60, 110, 0.32) 0%,
+    rgba(8, 26, 56, 0.5) 100%);
+  border: 1px solid rgba(48, 220, 255, 0.22);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 1px 0 rgba(48, 220, 255, 0.1),
+    0 0 10px rgba(48, 220, 255, 0.04);
+  overflow: hidden;
+  min-width: 0;
+  transition: all 0.25s ease;
+
+  &::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0;
+    width: 3px; height: 100%;
+    background: linear-gradient(180deg,
+      var(--accent, #30DCFF) 0%,
+      rgba(48, 220, 255, 0.1) 100%);
+    border-radius: 2px 0 0 2px;
+  }
+
+  &.is-highlight {
+    background: linear-gradient(135deg,
+      rgba(255, 107, 157, 0.16) 0%,
+      rgba(180, 50, 90, 0.22) 100%);
+    border-color: rgba(255, 107, 157, 0.5);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 107, 157, 0.25),
+      0 0 14px rgba(255, 107, 157, 0.18);
+  }
+
+  &:hover {
+    transform: translateY(-1px);
+    border-color: var(--accent, rgba(48, 220, 255, 0.55));
+    box-shadow:
+      inset 0 1px 0 rgba(48, 220, 255, 0.2),
+      0 0 16px rgba(48, 220, 255, 0.15);
+  }
+}
+.sap-kpi-icon {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  background: rgba(48, 220, 255, 0.08);
+  border: 1px solid rgba(48, 220, 255, 0.3);
+  border-radius: 4px;
+  filter: drop-shadow(0 0 4px rgba(48, 220, 255, 0.4));
+}
+.sap-kpi.is-highlight .sap-kpi-icon {
+  background: rgba(255, 107, 157, 0.12);
+  border-color: rgba(255, 107, 157, 0.45);
+  filter: drop-shadow(0 0 4px rgba(255, 107, 157, 0.5));
+}
+.sap-kpi-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sap-kpi-value {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-family: "D-DIN", "DIN Alternate", sans-serif;
+  color: #fff;
+  text-shadow: 0 0 8px var(--accent, rgba(48, 220, 255, 0.5));
+  white-space: nowrap;
+  overflow: hidden;
+  .num { font-size: 22px; font-weight: 700; letter-spacing: 0.3px; line-height: 1.1; }
+  .unit { font-size: 11px; opacity: 0.85; color: var(--accent, rgba(48, 220, 255, 0.95)); }
+}
+.sap-kpi-label {
+  font-size: 11px;
+  color: rgba(200, 225, 255, 0.72);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- 教师行(2 个) ---- */
+.sap-teacher-row {
+  display: flex;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+.sap-teacher {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: linear-gradient(135deg,
+    rgba(20, 60, 110, 0.28) 0%,
+    rgba(8, 26, 56, 0.42) 100%);
+  border: 1px solid rgba(48, 220, 255, 0.2);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(48, 220, 255, 0.08);
+  min-width: 0;
+  transition: all 0.25s ease;
+  &:hover {
+    border-color: rgba(48, 220, 255, 0.45);
+    background: linear-gradient(135deg,
+      rgba(28, 80, 140, 0.4) 0%,
+      rgba(10, 35, 70, 0.55) 100%);
+  }
+}
+.sap-teacher-avatar {
+  font-size: 20px;
+  filter: drop-shadow(0 0 3px rgba(48, 220, 255, 0.5));
+  flex: 0 0 auto;
+}
+.sap-teacher-name {
+  flex: 1 1 auto;
+  font-size: 12px;
+  color: rgba(220, 240, 255, 0.85);
+  letter-spacing: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sap-teacher-count {
+  flex: 0 0 auto;
+  font-family: "D-DIN", "DIN Alternate", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #30DCFF;
+  text-shadow: 0 0 6px rgba(48, 220, 255, 0.6);
+  white-space: nowrap;
+}
+
+/* ===== 过渡 ===== */
+.sap-fade-enter-active, .sap-fade-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.sap-fade-enter-from, .sap-fade-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+</style>

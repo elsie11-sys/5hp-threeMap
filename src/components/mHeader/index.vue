@@ -93,7 +93,8 @@ defineProps({
 
   &-title {
     color: #fff;
-    font-size: 44px;
+    /* ✅ L1 - 顶部主标题(5 层级:30px) */
+    font-size: 30px;
     letter-spacing: 1px;
     font-family: "YouSheBiaoTiHei", "阿里妈妈数黑体 Bold";
     background: -webkit-linear-gradient(rgba(117, 232, 255, 1), rgba(255, 255, 255, 1));

@@ -307,9 +307,15 @@ const props = defineProps({
     default: "标题",
   },
 })
-// ✅ 兜底:width/height 是字符串(如 "100%")时,viewBox 等需要数字的位置用 numeric* 兜底
-const numericWidth = computed(() => typeof props.width === "number" ? props.width : 420)
-const numericHeight = computed(() => typeof props.height === "number" ? props.height : 200)
+// ✅ 兜底:width/height 任何非数字值都安全转成数字,viewBox/path d 用 numeric* 兜底
+const numericWidth = computed(() => {
+  const w = Number(props.width)
+  return Number.isFinite(w) && w > 0 ? w : 420
+})
+const numericHeight = computed(() => {
+  const h = Number(props.height)
+  return Number.isFinite(h) && h > 0 ? h : 200
+})
 
 
 const componentsUID = ref(1)
@@ -449,7 +455,8 @@ onMounted(() => {
       position: absolute;
       left: 22px;
       color: #fff;
-      font-size: 16px;
+      /* ✅ L2 - 卡片标题(5 层级:18px) */
+      font-size: 18px;
       font-weight: 400;
       letter-spacing: 1.6px;
       height: 36px;
