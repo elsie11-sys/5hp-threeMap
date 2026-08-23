@@ -35,7 +35,7 @@ const option = computed(() => ({
     top: "8%",
     textStyle: {
       color: "#D3F8F2",
-      fontSize: 12,
+      fontSize: 14,
     },
   },
   grid: {
@@ -55,7 +55,7 @@ const option = computed(() => ({
     borderColor: "#ffffff",
     textStyle: {
       color: "#ffffff",
-      fontSize: 16,
+      fontSize: 14,
     },
   },
   xAxis: [
@@ -67,7 +67,7 @@ const option = computed(() => ({
       splitLine: { show: false },
       axisLabel: {
         color: "#ffffff",
-        fontSize: 16,
+        fontSize: 14,
         interval: 0,
         padding: [0, 0, 0, 0],
       },
@@ -116,7 +116,7 @@ const option = computed(() => ({
         position: "top",
         distance: 15,
         color: "#ffffff",
-        fontSize: 16,
+        fontSize: 18,            /* 柱顶数值（35.5/71.1/81.5）放大,跟参考图一致 */
       },
       itemStyle: {
         borderRadius: 2,

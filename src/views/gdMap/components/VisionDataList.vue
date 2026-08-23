@@ -356,8 +356,8 @@ onBeforeUnmount(() => { if (flashTimer) clearInterval(flashTimer); });
 .col.idx { flex: 0 0 36px; }
 .col.name {
   font-family: inherit; font-weight: 600; color: #d8eeff;
-  justify-content: flex-start; padding-left: 6px;
-  /* ✅ 姓名列跟其他列同字号 15px,通过 font-weight 600 加粗突出,避免字号差破坏基线对齐 */
+  /* ✅ 跟列名一致用 center 居中,保证姓名列数据与列名在 1 列上对齐 */
+  justify-content: center;
   font-size: 15px;
   flex: 1.6;
   min-width: 86px;

@@ -20,10 +20,6 @@
     <template #map>
       <div class="school-bg">
         <div class="bg-image"></div>
-        <!-- ✅ 深蓝紫色调遮罩(用 mix-blend-mode: multiply 进一步压暗校园图亮色) -->
-        <div class="bg-tint"></div>
-        <div class="bg-mask"></div>
-        <div class="bg-vignette"></div>
         <!-- ✅ 中央学校信息面板:默认锁定,点击解锁按钮后展示 6 项关键数据
              同步 autofit 缩放(transform: scale(autofitScale)),跟 .bottom-panel 严格宽度对齐 -->
         <div
@@ -288,10 +284,9 @@ onBeforeUnmount(() => {
   background-position: center center;
   background-repeat: no-repeat;
   transform: scale(1.1);
-  /* ✅ 校园图微压暗 + 弱化紫色:遮罩接近透明后继续提亮;
-     hue-rotate 200→180 更偏青冷少紫,saturate 0.4→0.22 整体更中性 */
-  filter: brightness(0.6) contrast(1.2) saturate(0.22) hue-rotate(180deg);
-  opacity: 0.85;
+  /* ✅ 移除遮罩层后,背景图按原样显示,不再压暗/去饱和/偏色 */
+  filter: none;
+  opacity: 1;
   animation: bgFloat 30s ease-in-out infinite alternate;
   z-index: 1;
 }
@@ -299,49 +294,6 @@ onBeforeUnmount(() => {
 @keyframes bgFloat {
   0%   { transform: scale(1.1) translateY(0); }
   100% { transform: scale(1.13) translateY(-1%); }
-}
-
-/* ✅ 深蓝色调遮罩:multiply 让深蓝与校园图相乘,统一色调(alpha 再砍一半,接近无色) */
-.bg-tint {
-  position: absolute;
-  inset: 0;
-  z-index: 1.5;
-  pointer-events: none;
-  mix-blend-mode: multiply;
-  background:
-    radial-gradient(ellipse 80% 70% at center 50%,
-      rgba(16, 39, 54, 0.05) 0%,
-      rgba(8, 20, 32, 0.08) 50%,
-      rgba(2, 6, 14, 0.18) 100%
-    );
-}
-
-/* ✅ 整体暗化蒙层:四周压暗衬托图表(alpha 再砍一半,接近无色) */
-.bg-mask {
-  position: absolute;
-  inset: 0;
-  background:
-    /* 左右稍加深(alpha 0.1→0.05,中间 0.03→0.02) */
-    linear-gradient(90deg,  rgba(2, 8, 22, 0.05) 0%, rgba(2, 8, 22, 0.02) 22%, rgba(2, 8, 22, 0) 38%, rgba(2, 8, 22, 0) 62%, rgba(2, 8, 22, 0.02) 78%, rgba(2, 8, 22, 0.05) 100%),
-    /* 顶部/底部稍压暗(顶 0.06→0.03,底 0.14→0.08) */
-    linear-gradient(180deg, rgba(2, 8, 22, 0.03) 0%, rgba(2, 8, 22, 0.0) 18%, rgba(2, 8, 22, 0.0) 50%, rgba(2, 8, 22, 0.08) 100%);
-  z-index: 2;
-  pointer-events: none;
-}
-
-/* 边缘暗角(alpha 再砍一半,接近无色) */
-.bg-vignette {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 70% 60% at center 50%,
-      transparent 0%,
-      transparent 45%,
-      rgba(2, 8, 22, 0.02) 80%,
-      rgba(2, 8, 22, 0.06) 100%
-    );
-  z-index: 3;
-  pointer-events: none;
 }
 
 /* ✅ 中央学校信息面板:与底部"年级班级视力热力矩阵"严格对齐(1000×380)
