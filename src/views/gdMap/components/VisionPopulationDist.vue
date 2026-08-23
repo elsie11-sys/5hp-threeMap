@@ -195,7 +195,7 @@ const pieColor = computed(() => current.value.colors)
     transform: perspective(600px) rotateX(-18deg);
 
     &-value {
-      font-size: 18px;
+      font-size: 27px;
       font-weight: bold;
       font-family: D-DIN, DIN, sans-serif;
       color: #ffffff;
@@ -204,7 +204,7 @@ const pieColor = computed(() => current.value.colors)
       text-shadow: 0 0 6px rgba(255, 255, 255, 0.3);
 
       .percent-sign {
-        font-size: 12px;
+        font-size: 15px;
         font-weight: 400;
         opacity: 0.8;
         margin-left: 1px;
@@ -213,7 +213,7 @@ const pieColor = computed(() => current.value.colors)
 
     &-name {
       margin-top: 2px;
-      font-size: 12px;
+      font-size: 15px;
       color: rgba(230, 247, 255, 0.85);
       text-align: center;
       white-space: nowrap;
@@ -251,13 +251,12 @@ const pieColor = computed(() => current.value.colors)
 
     .name {
       font-weight: 400;
-      font-size: 13px;
+      font-size: 12px;            /* 名字稍小 */
       color: rgba(230, 247, 255, 0.9);
-      flex: 1;
-      min-width: 0;
+      /* ✅ 按内容宽度,不被 flex 压缩 → 字体完整显示 */
+      flex: 0 0 auto;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      overflow: visible;
     }
 
     .value {
@@ -266,16 +265,17 @@ const pieColor = computed(() => current.value.colors)
       font-weight: bold;
       color: #ffffff;
       font-family: D-DIN, DIN, sans-serif;
-      font-size: 17px;
+      font-size: 26px;            /* 数字字号加大，参考图风格 */
       letter-spacing: 0.3px;
-      min-width: 58px;
+      min-width: 64px;            /* 同步放大,避免数字被挤 */
       text-align: right;
       justify-content: flex-end;
+      flex: 0 0 auto;             /* ✅ 按内容宽度,不被压缩 → 数字完整显示 */
 
       .unit {
         font-family: D-DIN, DIN, sans-serif;
         font-weight: 400;
-        font-size: 11px;
+        font-size: 13px;
         color: rgba(255, 255, 255, 0.4);
         margin-left: 2px;
       }

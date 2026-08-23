@@ -449,7 +449,7 @@ onMounted(() => {
       position: absolute;
       left: 22px;
       color: #fff;
-      font-size: 16px;
+      font-size: 23px;            /* 26px - 3px */
       font-weight: 400;
       letter-spacing: 1.6px;
       height: 36px;

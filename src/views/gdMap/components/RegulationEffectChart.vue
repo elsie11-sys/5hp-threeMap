@@ -204,7 +204,7 @@ onBeforeUnmount(() => {
 }
 
 .gauge-pct {
-  font-size: 22px;
+  font-size: 32px;            /* 22 → 32,环形进度中心数字放大 */
   font-weight: 700;
   font-family: "DIN Alternate", "Orbitron", sans-serif;
   fill: #fff;
@@ -212,13 +212,13 @@ onBeforeUnmount(() => {
   transform-origin: 60px 60px;
 }
 .gauge-unit {
-  font-size: 12px;
+  font-size: 16px;            /* 12 → 16,跟数字协调 */
   fill: rgba(48, 220, 255, 0.9);
   transform: rotate(90deg);
   transform-origin: 60px 60px;
 }
 .gauge-lbl {
-  font-size: 7px;
+  font-size: 9px;             /* 7 → 9 */
   fill: rgba(48, 220, 255, 0.6);
   letter-spacing: 1.5px;
   transform: rotate(90deg);
@@ -226,7 +226,7 @@ onBeforeUnmount(() => {
 }
 
 .reg-school-name {
-  font-size: 12px;
+  font-size: 16px;            /* 12 → 16,学校名加大 */
   font-weight: 600;
   color: #fff;
   text-align: center;
@@ -275,7 +275,7 @@ onBeforeUnmount(() => {
 .mid-body { display: flex; flex-direction: column; }
 
 .mid-num {
-  font-size: 16px;
+  font-size: 24px;            /* 16 → 24,中间指标数字加大 */
   font-weight: 700;
   font-family: "DIN Alternate", sans-serif;
   color: #fff;
@@ -285,12 +285,13 @@ onBeforeUnmount(() => {
   &.down {
     color: #19FFC6;
     text-shadow: 0 0 6px rgba(25, 255, 198, 0.5);
+    font-size: 42px;          /* 40 → 42 */
   }
-  .mid-unit { font-size: 10px; margin-left: 1px; }
+  .mid-unit { font-size: 20px; margin-left: 1px; }
 }
 
 .mid-lbl {
-  font-size: 9px;
+  font-size: 12px;            /* 9 → 12,标签略放大 */
   color: rgba(200, 225, 255, 0.55);
   letter-spacing: 0.5px;
   margin-top: 1px;
@@ -316,12 +317,12 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 10px;
+  font-size: 12px;            /* 10 → 12 */
   color: rgba(200, 225, 255, 0.65);
 }
 
 .comp-dot {
-  width: 7px; height: 7px;
+  width: 8px; height: 8px;    /* 7 → 8 */
   border-radius: 50%;
   flex-shrink: 0;
   &.before { background: #5BB6FF; box-shadow: 0 0 5px #5BB6FF; }
@@ -330,7 +331,7 @@ onBeforeUnmount(() => {
 
 .comp-val {
   margin-left: auto;
-  font-size: 12px;
+  font-size: 24px;            /* 22 → 24 */
   font-weight: 700;
   font-family: "DIN Alternate", sans-serif;
   color: #fff;
@@ -362,14 +363,14 @@ onBeforeUnmount(() => {
 .comp-arrow {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 2px 0 2px 12px;
-  font-size: 14px;
+  font-size: 38px;            /* 30 → 38,↓ + "降" 字号再放大 */
   color: rgba(25, 255, 198, 0.8);
 }
 
 .comp-diff {
-  font-size: 10px;
+  font-size: 36px;            /* 26 → 36,38% 数字跟箭头协调 */
   font-weight: 700;
   color: #19FFC6;
   text-shadow: 0 0 6px rgba(25, 255, 198, 0.5);

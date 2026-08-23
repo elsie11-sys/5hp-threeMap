@@ -77,7 +77,7 @@ const option = computed(() => ({
     top: "8%",
     textStyle: {
       color: "#D3F8F2",
-      fontSize: 8,
+      fontSize: 12,
     },
   },
   tooltip: {
@@ -89,12 +89,12 @@ const option = computed(() => ({
     backgroundColor: "rgba(8, 24, 50, 0.95)",
     borderColor: "#30DCFF",
     borderWidth: 1,
-    textStyle: { color: "#fff", fontSize: 12 },
+    textStyle: { color: "#fff", fontSize: 16 },
     formatter: (params) => {
       const lines = params
         .map((p) => {
           const dot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${p.color};margin-right:6px;vertical-align:middle"></span>`;
-          return `<div style="line-height:1.8">${dot}${p.seriesName}：<b style="color:#30DCFF;font-size:14px">${p.value}%</b></div>`;
+          return `<div style="line-height:1.8">${dot}${p.seriesName}：<b style="color:#30DCFF;font-size:19px">${p.value}%</b></div>`;
         })
         .join("");
       return `<div style="font-weight:bold;margin-bottom:4px;color:#7EC8FF;border-bottom:1px solid rgba(48,220,255,0.2);padding-bottom:4px">${params[0].axisValue}</div>${lines}`;
@@ -105,7 +105,7 @@ const option = computed(() => ({
     data: Object.keys(current.value.yearData).map((y) => `${y}年`),
     right: 10,
     top: 8,
-    textStyle: { color: "#7EC8FF", fontSize: 11 },
+    textStyle: { color: "#7EC8FF", fontSize: 16 },
     itemWidth: 12,
     itemHeight: 8,
     itemGap: 10,
@@ -122,7 +122,7 @@ const option = computed(() => ({
     data: stages,
     axisLine: { show: false, lineStyle: { color: "#435459" } },
     axisTick: { show: false },
-    axisLabel: { color: "#ffffff", fontSize: 10, margin: 8 },
+    axisLabel: { color: "#ffffff", fontSize: 16, margin: 8 },
   },
   yAxis: {
     type: "value",
@@ -142,7 +142,7 @@ const option = computed(() => ({
         width: 0.3,
       },
     },
-    axisLabel: { color: "#8B9EA4", fontSize: 9 },
+    axisLabel: { color: "#8B9EA4", fontSize: 14 },
   },
   series: Object.entries(current.value.yearData).map(([year, info]) => ({
     name: `${year}年`,

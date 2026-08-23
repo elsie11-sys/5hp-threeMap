@@ -422,7 +422,7 @@ onBeforeUnmount(() => {
     .loading-text {
       margin-top: 6px;
       color: rgba(126, 200, 255, 0.7);
-      font-size: 10px;
+      font-size: 11px;
       letter-spacing: 1px;
     }
   }
@@ -445,7 +445,7 @@ onBeforeUnmount(() => {
       width: 50px; height: 50px; line-height: 50px; text-align: center;
       border-radius: 50%;
       background: rgba(48, 220, 255, 0.85);
-      color: #fff; font-size: 20px;
+      color: #fff; font-size: 31px;
       box-shadow: 0 0 18px rgba(48, 220, 255, 0.8);
     }
   }
@@ -464,7 +464,7 @@ onBeforeUnmount(() => {
       width: 42px; height: 42px; line-height: 42px; text-align: center;
       border-radius: 50%;
       background: rgba(48, 220, 255, 0.7);
-      color: #fff; font-size: 16px;
+      color: #fff; font-size: 23px;
       box-shadow: 0 0 12px rgba(48, 220, 255, 0.6);
       backdrop-filter: blur(2px);
     }
@@ -479,7 +479,7 @@ onBeforeUnmount(() => {
     padding: 5px 10px;
     background: linear-gradient(180deg, transparent, rgba(4, 16, 31, 0.85));
     color: #c8e6ff;
-    font-size: 11px;
+    font-size: 13px;
 
     .info-icon {
       color: #ff4444;
@@ -538,14 +538,14 @@ onBeforeUnmount(() => {
       text-align: center;
       .title {
         color: #fff;
-        font-size: 16px;
+        font-size: 23px;
         font-weight: 600;
         letter-spacing: 4px;
         text-shadow: 0 0 8px rgba(48, 220, 255, 0.6);
       }
       .sub {
         color: rgba(126, 200, 255, 0.7);
-        font-size: 10px;
+        font-size: 11px;
         letter-spacing: 2px;
         margin-top: 2px;
       }
@@ -571,9 +571,9 @@ onBeforeUnmount(() => {
       background: rgba(48, 220, 255, 0.2);
       border-color: #30DCFF;
     }
-    .mode-icon { font-size: 10px; }
+    .mode-icon { font-size: 11px; }
     .mode-text {
-      font-size: 10px;
+      font-size: 11px;
       color: #c8e6ff;
     }
   }
@@ -607,7 +607,7 @@ onBeforeUnmount(() => {
     position: relative;
     .chalk-text {
       color: #fff;
-      font-size: 14px;
+      font-size: 19px;
       font-weight: 600;
       letter-spacing: 3px;
       text-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
@@ -615,7 +615,7 @@ onBeforeUnmount(() => {
     }
     .chalk-sub {
       color: rgba(200, 230, 255, 0.8);
-      font-size: 8px;
+      font-size: 7px;
       letter-spacing: 1px;
       margin-top: 4px;
     }
@@ -773,7 +773,7 @@ onBeforeUnmount(() => {
   }
 
   .item {
-    font-size: 18px;
+    font-size: 27px;
     animation: floatItem 3s ease-in-out infinite;
     &.math { animation-delay: 0s; }
     &.science { animation-delay: 0.3s; }
@@ -788,14 +788,14 @@ onBeforeUnmount(() => {
     text-align: center;
     .title-main {
       color: #fff;
-      font-size: 14px;
+      font-size: 19px;
       font-weight: 600;
       letter-spacing: 4px;
       text-shadow: 0 0 10px rgba(48, 220, 255, 0.6);
     }
     .title-sub {
       color: rgba(126, 200, 255, 0.7);
-      font-size: 8px;
+      font-size: 7px;
       letter-spacing: 2px;
       margin-top: 2px;
     }
@@ -840,7 +840,7 @@ onBeforeUnmount(() => {
     background: linear-gradient(135deg, rgba(48, 220, 255, 0.3), rgba(91, 182, 255, 0.2));
     border: 1px solid rgba(48, 220, 255, 0.5);
     border-radius: 50%;
-    font-size: 16px;
+    font-size: 23px;
     animation: stepGlow 2s ease-in-out infinite;
   }
 
